@@ -1407,7 +1407,7 @@ class PointSourceFollowup(FastResponseAnalysis):
 
     def __str__(self):
         int_str = super().__str__()
-        int_str += " " * 10 + "RA, dec.: {:.2f}, {:+.3f}".format(
+        int_str += " " * 10 + "RA: {:.2f}, dec.: {:+.3f}".format(
             self.ra * 180.0 / np.pi, self.dec * 180.0 / np.pi
         )
         exts = 0.0 if self.extension is None else self.extension
