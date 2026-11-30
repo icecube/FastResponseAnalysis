@@ -97,7 +97,7 @@ class TimeColormap:
         """Add all used colorbars to the figure/axes."""
         for i in range(self.n_maps - 1):
             self._add_colorbar(i, fig, ax, ticks=[], label=None)
-        self._add_colorbar(self.n_maps - 1, fig, ax, ticks=None, label=f'Δt [{self.unit_name}]')
+        self._add_colorbar(self.n_maps - 1, fig, ax, ticks=None, label=r'$\Delta$t ' f'[{self.unit_name}]')
                               
     
     def __call__(self, times, enum):
