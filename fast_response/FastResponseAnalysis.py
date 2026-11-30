@@ -1683,7 +1683,7 @@ class PointSourceFollowup(FastResponseAnalysis):
         self.upperlimit = self.inj.mu2flux(fits[best_fit_ind]['sens'])
         self.upperlimit_ninj = fits[best_fit_ind]['sens']
         # E^2 dN/dE at self.inj.E0
-        upperlimit_fluence = self.upperlimit * self.duration * 86400. * self.inj.E0**2
+        upperlimit_e2dnde = self.upperlimit * self.duration * 86400. * self.inj.E0**2
 
         fig, ax = plt.subplots()
         for fit_dict in fits:
@@ -1698,7 +1698,7 @@ class PointSourceFollowup(FastResponseAnalysis):
                 ax.axhline(0.9, color = 'm', linewidth = 0.3, linestyle = '-.')
                 ax.axvline(fit_dict['sens'], color = 'm', linewidth = 0.3, linestyle = '-.')
                 limit_annotation = r'Sens. = {:.2f} events'.format(fit_dict['sens']) + '\n'
-                limit_annotation +=  r' = {:.1e}'.format(upperlimit_fluence) + r' GeV cm$^{-2}$' + '\n'
+                limit_annotation +=  r' = {:.1e}'.format(upperlimit_e2dnde) + r' GeV cm$^{-2}$' + '\n'
                 if self.index != 2:
                     # E^2 F not constant in energy, state pivot energy in label
                     limit_annotation += f'at {self.inj.E0:.0f} GeV'
