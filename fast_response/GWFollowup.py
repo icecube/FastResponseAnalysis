@@ -581,13 +581,6 @@ class GWFollowup(PriorFollowup):
             events['gamma'][i] = self.ts_scan['gamma'][idx[0]]
        
         if(custom_events is not None):
-            '''
-            custom_events.dtype.names = 'time', 'run', 'event', 'ra', 'dec', 'azimuth', 'zenith', 'sigma', 'logE', 'subevent'
-            dtype = [('time',np.float32),('run',np.uint32),('event',np.uint32),('ra',np.float32),
-                ('dec',np.float32),('azimuth',np.float32),('zenith',np.float32),('sigma',np.float32),
-                ('logE',np.float32),('subevent',np.float64)]
-            custom_events=custom_events[['time', 'run', 'event', 'ra', 'dec', 'azimuth', 'zenith', 'sigma', 'logE', 'subevent']]
-            '''
             custom_events = append_fields(
                 custom_events, names=['in_contour', 'ts', 'ns', 'gamma', 'B'],
                 data=np.empty((5, custom_events['ra'].size)),

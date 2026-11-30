@@ -33,7 +33,6 @@ from skylab.ps_injector import PriorInjector
 from skylab.spectral_models import PowerLaw
 from skylab.temporal_models import BoxProfile, TemporalModel
 
-# import meander
 from . import web_utils
 from . import sensitivity_utils
 from . import plotting_utils
@@ -1069,7 +1068,7 @@ class PriorFollowup(FastResponseAnalysis):
         self.tsd = tsd
         self.save_items["tsd"] = tsd
 
-    def find_coincident_events(self, custom_events=None,print_events=False):
+    def find_coincident_events(self, custom_events=None, print_events=False):
         r"""Find coincident events for a skymap
         based analysis. These are ontime events that are also in the
         90% contour of the skymap
@@ -1234,7 +1233,7 @@ class PriorFollowup(FastResponseAnalysis):
         )
         return sample
 
-    def make_prior_map(self,central_point=None,plotting_location=None, format=True):
+    def plot_prior_zoom(self,central_point=None,plotting_location=None, format=True):
         r"""
         Generates a zoomed in skymap plot around the best fit location from the maximum likelihood analysis
 
@@ -1252,7 +1251,9 @@ class PriorFollowup(FastResponseAnalysis):
             skymap = self.format_skymap(self.skymap)
         else:
             skymap = self.skymap
-        if(central_point is None):
+        if(central_point is None and (self.skymap_fit_ra is None or self.skymap_fit_dec is None)):
+            raise Exception("In plotting zoomed prior, no central point or fit location was available")
+        elif(central_point is None):
             central_point=(np.degrees(self.skymap_fit_ra), np.degrees(self.skymap_fit_dec))
         else:
             central_point=(np.degrees(central_point[0]),np.degrees(central_point[1]))
@@ -1330,13 +1331,13 @@ class PriorFollowup(FastResponseAnalysis):
         ]
         # startmjd, stopmjd,
         hp.write_map(
-            self.analysispath + "/" + "posterior_info.fits",
+            os.path.join(self.analysispath, self.analysisid + "posterior_skymap.fits"),
             m=self.PosteriorSkymap,
             extra_header=extra_header,
             partial=True,
         )
 
-    def fluxToAverageNs(self, flux):
+    def flux_to_avg_ns(self, flux):
         """
         Wrapper to derive the conversion from flux to average ns for a skymap
         """
@@ -1344,14 +1345,15 @@ class PriorFollowup(FastResponseAnalysis):
             self.initialize_injector()
         return self.inj.flux2mu(flux)
 
-    def fluxToNs_decDependent(self, flux, dec):
+    def flux_to_ns_dec_dependent(self, flux, dec):
         r"""
-        Compute the conversion between a flux at declination dec to ns
+        Compute the conversion between a flux at declination dec to ns. Takes an array of 
+        fluxes and an array of declinations and returns the expected ns
 
-        flux: float
-        dec: float
+        flux: float array
+        dec: float array
         """
-        mean_signal = self.fluxToAverageNs(flux)
+        mean_signal = self.flux_to_avg_ns(flux)
         acceptance_weights = self.inj.relative_signal_acceptance(np.sin(dec))
         num = [
             np.array(
@@ -1364,18 +1366,20 @@ class PriorFollowup(FastResponseAnalysis):
 
     def make_posterior_map(
         self,
-        fluxToTest=[1, 2, 3, 4, 5],
+        flux_to_test=[1, 2, 3, 4, 5],
         prior_func=lambda ns, gamma, ra, dec: 1,
         plotting_location=None,
         custom_events=None,
         useFlux=False,
     ):
         r"""
-        Creates a posterior map for a prior skymap analysis
+        Creates a posterior map for a prior skymap analysis. This is a bayesian posterior 
+        for the localization integrated over the "nuisance" physics parameter. A prior 
+        must be given over those physics parameters through the prior_func
 
         Parameters
         ----------------
-        fluxToTest: list of floats
+        flux_to_test: list of floats
         prior_func:function
             A function that defines the prior on the physical hypothesis f(ns, gamma, ra, dec)
             As currently implemented,the llh will have a gamma that constant set by the self.index
@@ -1385,7 +1389,7 @@ class PriorFollowup(FastResponseAnalysis):
         custom events: array
             Custom event to injecte
         useFlux: boolean
-            determines whether fluxToTest is treated as ns or flux
+            determines whether flux_to_test is treated as ns or flux
             If true, determine the ns by multiplying by a declination/index dependent flux to ns factor
         ----------------
         """
@@ -1393,7 +1397,7 @@ class PriorFollowup(FastResponseAnalysis):
         # We want a function P(RA, DEC | X) where X is the neutrino data
         # Compute the entire likelihood space P(X | RA, DEC, ns, gamma)
         # Apply Bayes rule, marginalize over nuisance parameters to get P(RA, DEC | X)
-
+        assert self._fix_index
         print("Starting Posterior Calc")
         t1 = time.time()
         val = None
@@ -1409,13 +1413,13 @@ class PriorFollowup(FastResponseAnalysis):
 
         test_flux = 1e-17
         if useFlux:
-            mean_flux_arr = fluxToTest
+            mean_flux_arr = flux_to_test
             nsPerFluxArr = [
-                self.fluxToNs_decDependent(test_flux, d) / test_flux for d in decs_list
+                self.flux_to_ns_dec_dependent(test_flux, d) / test_flux for d in decs_list
             ]
         else:
             # work in uniform ns
-            mean_flux_arr = fluxToTest
+            mean_flux_arr = flux_to_test
             nsPerFluxArr = [1] * 12 * pow(nside, 2)
 
         def _run_scan_posterior(fluxT):
@@ -1485,9 +1489,6 @@ class PriorFollowup(FastResponseAnalysis):
         for pix_arr, ra_arr, dec_arr, ns_arr, prob_arr in zip(
             pix_groups, ras_groups, decs_groups, nss_groups, log_groups
         ):
-            if len(ns_arr) != len(fluxToTest):
-                raise Exception("Not all fluxes have probabilities")
-
             # Current pixel: for each group, ra and dec should be constant through
             pix = pix_arr[0]
             ra = ra_arr[0]
@@ -1495,9 +1496,9 @@ class PriorFollowup(FastResponseAnalysis):
 
             if np.any(pix_arr != pix):
                 print("Pixel grouping broken")
-            if len(ns_arr) != len(fluxToTest):
+            if len(ns_arr) != len(flux_to_test):
+                #Warning when ns_arr does not match expected injected array. 
                 print("Wrong number of ns for ", ra, dec, ns_arr)
-
             ns_mid = 0.5 * (ns_arr[1:] + ns_arr[:-1])
             delta_ns = np.diff(ns_arr)
 
@@ -2034,7 +2035,6 @@ class PriorFollowup(FastResponseAnalysis):
             plt.savefig(self.analysispath + "/central_90_dNdE.png", bbox_inches="tight")
         except:
             print("Failed to save dNdE plot")
-
         self.energy_range = (
             np.min([low_5_min_dec, low_5_max_dec]),
             np.max([high_5_min_dec, high_5_max_dec]),
