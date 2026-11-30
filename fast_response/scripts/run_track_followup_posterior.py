@@ -17,7 +17,7 @@ parser.add_argument('--skymap', type=str, default=None,
                     help='path to skymap')
 parser.add_argument('--time', type=float, default=None,
                     help='Time of the alert event (mjd)')
-parser.add_argument('--deltaT', type=float, default=1000,
+parser.add_argument('--tw', type=float, default=1000,
                     help='Time of the analysis (s)')
 parser.add_argument('--alert_circ', default=0, type=int,
                     help="GCN Circular NUMBER for updated circular (not Bacodine/Notice)")
@@ -29,12 +29,8 @@ parser.add_argument('--alert_id', default=None,
 parser.add_argument('--suffix', type=str, default='A',
                     help="letter to differentiate multiple alerts on the same day (default = A)."
                     "Event name given by IceCube-yymmdd + suffix.")
-parser.add_argument('--print_nearby', action='store_true', default=False,
-                    help='Option to print events within 5 degrees of best-fit to the screen (default False)')
 parser.add_argument('--deltallh_skymap', action='store_true', default=False,
                     help='Option MUST be raised if using deltaLLH map (default: False, assumes probability map)')
-parser.add_argument('--do_posterior_analysis', type=bool, default=False,
-                    help='Whether to do the posterior map calculation')
 args = parser.parse_args()
 
 track_time = Time(args.time, format='mjd')
@@ -44,7 +40,7 @@ track_name = 'IceCube-{}{}{}{}'.format(year[-2:], month, day, args.suffix)
 
 all_results = {}
 
-delta_t=args.deltaT
+delta_t=args.tw
 start_time = track_time - (delta_t / 86400. / 2.)
 stop_time = track_time + (delta_t / 86400. / 2.)
 start = start_time.iso

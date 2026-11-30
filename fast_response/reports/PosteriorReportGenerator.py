@@ -51,45 +51,16 @@ class PosteriorReportGenerator(ReportGenerator):
         base = os.path.dirname(fast_response.__file__)
         return os.path.join(base, 'latex/posterior_report_general.tex')
 
-    def generate_report(self):
-        #just to ensure call to generate report don't create an error
-        self.generate_report()
         
     def generate_posterior_report(self):
         """Generate the report! This function does most of the heavy lifting.
-        Starts making the source LaTeX file (named r.tex), queries runs,
-        makes detector status plots, includes all plots for the analysis,
-        makes all tables for analysis parameters, runs, events, etc.
+        Starts making the source LaTeX file (named r.tex), includes all plots for the analysis, etc.
         """
 
         report_fname = os.path.join(self.dirname, "r_posterior.tex")
 
         self.run_table = self.query_db_runs(self.time_window)
         now = datetime.datetime.utcnow()
-        self.ontime = {}
-        self.ontime['type'] = 'database'
-        self.ontime['stream'] = self.stream
-        self.ontime['runkey'] = 'run_id'
-        self.ontime['time_start'] = Time(
-            self.run_table[0]['start'],
-            format='iso',
-            scale='utc',
-            precision=0).iso
-        self.ontime['time_stop'] =Time(
-            self.run_table[-1]['stop'],
-            format='iso',
-            scale='utc',
-            precision=0).iso
-        self.ontime['time_query']=now.strftime('%Y-%m-%d %H:%M:%S')
-
-        self.query_events=icecube.realtime_tools.live.get_events(
-            self.ontime['stream'],
-            self.ontime['time_start'],
-            self.ontime['time_stop'])
-
-
-        s = self.source
-
         dataset = Datasets[self.analysis._dataset]
         # Make rate plots and put them in analysis directory
 
@@ -108,7 +79,6 @@ class PosteriorReportGenerator(ReportGenerator):
                                   ('reportdate', datetime.date.today().strftime("%Y-%m-%d")),
                                   ('obsdate', obsdate)]:
                 self.make_new_command(f, name, command)
-            print(self.analysisid)
             for plot_name, plot_path in [
                                          ('PriorSkymap', "PriorSkymap.png"),
                                          ('PosteriorSkymap', "PosteriorMap.png"),

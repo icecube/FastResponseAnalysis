@@ -223,10 +223,9 @@ def compute_ang_err(ra, dec, sigma, density=1):
 
 
 
-def plot_events(dec, ra, sigmas, col="k",density=1, with_dash=False,with_mark=True):
+def plot_events(dec, ra, sigmas, col="k",density=1, with_dash=False,with_mark=True,no_uncertainty_plots=False):
     """
-    Fixed version of plot_events. Does the same thing as plot_events, but guaranteed to plot correctly after it was observed
-    plot_events may not always give the correct results.
+
     Adds events to a healpy zoom plot.
 
     Parameters
@@ -237,11 +236,17 @@ def plot_events(dec, ra, sigmas, col="k",density=1, with_dash=False,with_mark=Tr
         Array of Right Ascension values for each event
     sigmas: float array
         Angular error (circularized) to be plotted. Usually a 90% CL angular error
+    col: str or str array
+        Determines colors
     density: float
         Determine number of points along uncertainty curve get plotted.
     with_dash: bool
         Plot the angular error as a dashed contour.
         Usually used to indicated a removed event (e.g. alert event that triggered the analysis)
+    with_mark: bool
+        whether to use x rather than o as a marker
+    no_uncertainty_plots: bool
+        whether to leave off uncertainty plots
     """
     # plot based on explicitly determined contours rather than using the s parameter.
     hp.projscatter(
@@ -254,6 +259,9 @@ def plot_events(dec, ra, sigmas, col="k",density=1, with_dash=False,with_mark=Tr
         s=60,
         alpha=1.0,
     )
+    if(no_uncertainty_plots):
+        #No uncertainty lines were wanted so return rather than plotting them
+        return
     for i in range(len(ra)):
         ev_contour = compute_ang_err(ra[i], dec[i], sigmas[i], density=density)
         hp.projplot(

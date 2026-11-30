@@ -1122,6 +1122,7 @@ class PriorFollowup(FastResponseAnalysis):
                     self.coincident_events[-1]["delta_psi"] = -1
                     self.coincident_events[-1]["spatial_w"] = -1
                     self.coincident_events[-1]["energy_w"] = -1
+                    self.coincident_events[-1]['in_contour'] = True
                     for key in ["run", "event", "ra", "dec", "sigma", "logE", "time"]:
                         self.coincident_events[-1][key] = ev[key]
             for ev in events:
@@ -1142,7 +1143,7 @@ class PriorFollowup(FastResponseAnalysis):
         Parameters
         -----------
         custom_events: array
-            specific events for use in scan (UNUSED)
+            specific events for use in scan 
 
         Returns
         -----------
@@ -1161,6 +1162,8 @@ class PriorFollowup(FastResponseAnalysis):
         )
         pixels = np.arange(len(self.skymap))
         t1 = time.time()
+        if custom_events is not None:
+            print("WARNING: Injected events passed to unblind_ts. Make sure this is intended!")
         print("Starting scan")
         val = self.llh.scan(
             0.0,
@@ -1219,6 +1222,7 @@ class PriorFollowup(FastResponseAnalysis):
         self.save_items["ns"] = ns
         self.save_items["fit_ra"] = self.skymap_fit_ra
         self.save_items["fit_dec"] = self.skymap_fit_dec
+
         if self._float_index:
             return ts, ns, gamma_fit
         else:
@@ -1261,15 +1265,15 @@ class PriorFollowup(FastResponseAnalysis):
         fig, ax = plt.subplots(1, 1, figsize=(10, 10))
         plt.sca(ax)
         reso = 0.1
-        sizeZoomInDegs = 10
-        nPixZoom = sizeZoomInDegs / reso * 60
+        size_zoom_in_degs = 10
+        nPix_zoom = size_zoom_in_degs / reso * 60
         hp.visufunc.gnomview(
             map=np.log10(skymap),
             hold=True,
             title="Prior Skymap",
             rot=(central_point[0],central_point[1], 0),
-            xsize=nPixZoom,
-            ysize=nPixZoom,
+            xsize=nPix_zoom,
+            ysize=nPix_zoom,
             reso=reso,
             bgcolor="white",
             badcolor="white",
@@ -1283,7 +1287,7 @@ class PriorFollowup(FastResponseAnalysis):
             np.radians(central_point[1]),
             np.radians(central_point[0]),
             reso,
-            nPix=nPixZoom,
+            nPix=nPix_zoom,
             label_scale=0.97,
         )
 
@@ -1312,7 +1316,7 @@ class PriorFollowup(FastResponseAnalysis):
         name = "PriorSkymap"
         if not format:
             name += "Unformatted"
-        plt.savefig(plotting_location + name + ".png")
+        plt.savefig(os.path.join(plotting_location, f"{self.analysisid}_{name}.png"))
 
     def _make_posterior_fits(self):
         r"""
@@ -1370,7 +1374,7 @@ class PriorFollowup(FastResponseAnalysis):
         prior_func=lambda ns, gamma, ra, dec: 1,
         plotting_location=None,
         custom_events=None,
-        useFlux=False,
+        use_flux=False,
     ):
         r"""
         Creates a posterior map for a prior skymap analysis. This is a bayesian posterior 
@@ -1388,7 +1392,7 @@ class PriorFollowup(FastResponseAnalysis):
             Location to pleace the plor the
         custom events: array
             Custom event to injecte
-        useFlux: boolean
+        use_flux: boolean
             determines whether flux_to_test is treated as ns or flux
             If true, determine the ns by multiplying by a declination/index dependent flux to ns factor
         ----------------
@@ -1412,7 +1416,7 @@ class PriorFollowup(FastResponseAnalysis):
         decs_list = np.pi / 2 - theta
 
         test_flux = 1e-17
-        if useFlux:
+        if use_flux:
             mean_flux_arr = flux_to_test
             nsPerFluxArr = [
                 self.flux_to_ns_dec_dependent(test_flux, d) / test_flux for d in decs_list
@@ -1534,8 +1538,8 @@ class PriorFollowup(FastResponseAnalysis):
             fig, ax = plt.subplots(1, 1, figsize=(10, 10))
             plt.sca(ax)
             reso = 0.1
-            sizeZoomInDegs = 10
-            nPixZoom = sizeZoomInDegs / reso * 60
+            size_zoom_in_degs = 10
+            nPix_zoom = size_zoom_in_degs / reso * 60
 
             hp.visufunc.mollview(
                 map=outputProbHPMapPlotting,
@@ -1550,7 +1554,8 @@ class PriorFollowup(FastResponseAnalysis):
             text_objs = ax.findobj(lambda artist: isinstance(artist, Text))
             for obj in text_objs:
                 obj.set_fontsize(30)
-            plt.savefig(plotting_location + "PosteriorMap.png")
+            plt.savefig(os.path.join(plotting_location, f"{self.analysisid}_PosteriorMap.png"))
+
             plt.close()
 
             # plot zoomed
@@ -1561,8 +1566,8 @@ class PriorFollowup(FastResponseAnalysis):
                 hold=True,
                 title="Posterior Skymap",
                 rot=(ramax * 180 / np.pi, decmax * 180 / np.pi, 0),
-                xsize=nPixZoom,
-                ysize=nPixZoom,
+                xsize=nPix_zoom,
+                ysize=nPix_zoom,
                 reso=reso,
                 bgcolor="white",
                 badcolor="grey",
@@ -1572,7 +1577,7 @@ class PriorFollowup(FastResponseAnalysis):
             )
             hp.graticule(verbose=True)
             plotting_utils.plot_labels(
-                decmax, ramax, reso, nPix=nPixZoom, label_scale=0.97
+                decmax, ramax, reso, nPix=nPix_zoom, label_scale=0.97
             )
             ax = plt.gca()
             text_objs = ax.findobj(lambda artist: isinstance(artist, Text))
@@ -1596,7 +1601,7 @@ class PriorFollowup(FastResponseAnalysis):
             hp.projplot(theta[0], phi[0], linewidth=2.0, c="lawngreen")
             for i in range(1, len(theta)):
                 hp.projplot(theta[i], phi[i], linewidth=2.0, c="lawngreen", label=None)
-            plt.savefig(plotting_location + "PosteriorMapZoomed.png")
+            plt.savefig(os.path.join(plotting_location, f"{self.analysisid}_PosteriorMapZoomed.png"))
             plt.close()
 
             # plot zoomed with events
@@ -1607,8 +1612,8 @@ class PriorFollowup(FastResponseAnalysis):
                 hold=True,
                 title="Posterior Skymap",
                 rot=(ramax * 180 / np.pi, decmax * 180 / np.pi, 0),
-                xsize=nPixZoom,
-                ysize=nPixZoom,
+                xsize=nPix_zoom,
+                ysize=nPix_zoom,
                 reso=reso,
                 bgcolor="white",
                 badcolor="grey",
@@ -1618,7 +1623,7 @@ class PriorFollowup(FastResponseAnalysis):
             )
             hp.graticule(verbose=True)
             plotting_utils.plot_labels(
-                decmax, ramax, reso, nPix=nPixZoom, label_scale=0.97
+                decmax, ramax, reso, nPix=nPix_zoom, label_scale=0.97
             )
             ax = plt.gca()
             text_objs = ax.findobj(lambda artist: isinstance(artist, Text))
@@ -1654,7 +1659,7 @@ class PriorFollowup(FastResponseAnalysis):
                 events["sigma"] * self._angScale,
                 col=["red"] * len(events["dec"]),
             )
-            plt.savefig(plotting_location + "PosteriorMapZoomedWithEvents.png")
+            plt.savefig(os.path.join(plotting_location, f"{self.analysisid}_PosteriorMapZoomedWithEvents.png"))
             plt.close()
 
             fig, ax = plt.subplots(1, 1, figsize=(10, 10))
@@ -1664,8 +1669,8 @@ class PriorFollowup(FastResponseAnalysis):
                 hold=True,
                 title="Posterior Skymap (Log p)",
                 rot=(ramax * 180 / np.pi, decmax * 180 / np.pi, 0),
-                xsize=nPixZoom,
-                ysize=nPixZoom,
+                xsize=nPix_zoom,
+                ysize=nPix_zoom,
                 reso=reso,
                 bgcolor="white",
                 badcolor="grey",
@@ -1675,7 +1680,7 @@ class PriorFollowup(FastResponseAnalysis):
             )
             hp.graticule(verbose=True)
             plotting_utils.plot_labels(
-                decmax, ramax, reso, nPix=nPixZoom, label_scale=0.97
+                decmax, ramax, reso, nPix=nPix_zoom, label_scale=0.97
             )
             ax = plt.gca()
             text_objs = ax.findobj(lambda artist: isinstance(artist, Text))
@@ -1711,13 +1716,13 @@ class PriorFollowup(FastResponseAnalysis):
                 events["sigma"] * self._angScale,
                 col=["red"] * len(events["dec"]),
             )
-            plt.savefig(plotting_location + "PosteriorMapZoomedLog.png")
+            plt.savefig(os.path.join(plotting_location, f"{self.analysisid}_PosteriorMapZoomedLog.png"))
             plt.close()
 
             # Zoom in much further
             reso = 0.1
-            sizeZoomInDegs = 2
-            nPixZoom = sizeZoomInDegs / reso * 60
+            size_zoom_in_degs = 2
+            nPix_zoom = size_zoom_in_degs / reso * 60
 
             fig, ax = plt.subplots(1, 1, figsize=(10, 10))
             plt.sca(ax)
@@ -1726,8 +1731,8 @@ class PriorFollowup(FastResponseAnalysis):
                 hold=True,
                 title="Posterior Skymap",
                 rot=(ramax * 180 / np.pi, decmax * 180 / np.pi, 0),
-                xsize=nPixZoom,
-                ysize=nPixZoom,
+                xsize=nPix_zoom,
+                ysize=nPix_zoom,
                 reso=reso,
                 bgcolor="white",
                 badcolor="grey",
@@ -1737,7 +1742,7 @@ class PriorFollowup(FastResponseAnalysis):
             )
             hp.graticule(verbose=True)
             plotting_utils.plot_labels(
-                decmax, ramax, reso, nPix=nPixZoom, label_scale=0.97
+                decmax, ramax, reso, nPix=nPix_zoom, label_scale=0.97
             )
             ax = plt.gca()
             text_objs = ax.findobj(lambda artist: isinstance(artist, Text))
@@ -1778,8 +1783,7 @@ class PriorFollowup(FastResponseAnalysis):
                 events["sigma"] * self._angScale,
                 col=["red"] * len(events["dec"]),
             )
-
-            plt.savefig(plotting_location + "PosteriorMapZoomed1DegWithEvents.png")
+            plt.savefig(os.path.join(plotting_location, f"{self.analysisid}_PosteriorMapZoomed1DegWithEvents.png"))
             plt.close()
 
             # plot zoomed
@@ -1790,8 +1794,8 @@ class PriorFollowup(FastResponseAnalysis):
                 hold=True,
                 title="Posterior Skymap",
                 rot=(ramax * 180 / np.pi, decmax * 180 / np.pi, 0),
-                xsize=nPixZoom,
-                ysize=nPixZoom,
+                xsize=nPix_zoom,
+                ysize=nPix_zoom,
                 reso=reso,
                 bgcolor="white",
                 badcolor="grey",
@@ -1801,7 +1805,7 @@ class PriorFollowup(FastResponseAnalysis):
             )
             hp.graticule(verbose=True)
             plotting_utils.plot_labels(
-                decmax, ramax, reso, nPix=nPixZoom, label_scale=0.97
+                decmax, ramax, reso, nPix=nPix_zoom, label_scale=0.97
             )
             ax = plt.gca()
             text_objs = ax.findobj(lambda artist: isinstance(artist, Text))
@@ -1825,8 +1829,7 @@ class PriorFollowup(FastResponseAnalysis):
             hp.projplot(theta[0], phi[0], linewidth=2.0, c="lawngreen")
             for i in range(1, len(theta)):
                 hp.projplot(theta[i], phi[i], linewidth=2.0, c="lawngreen", label=None)
-
-            plt.savefig(plotting_location + "PosteriorMapZoomed1Deg.png")
+            plt.savefig(os.path.join(plotting_location, f"{self.analysisid}_PosteriorMapZoomed1Deg.png"))
             plt.close()
 
             # plot ns vs probability for some specific points, could use a cleaner method of choosing points
@@ -1877,7 +1880,7 @@ class PriorFollowup(FastResponseAnalysis):
             cbar.set_label("Pixel Probability", fontsize=30)
             plt.xlabel("ns", fontsize=30)
             plt.ylabel("probability", fontsize=30)
-            plt.savefig(plotting_location + "nsProfilePlot.png")
+            plt.savefig(os.path.join(plotting_location, f"{self.analysisid}_nsProfilePlot.png"))
             plt.close()
 
         print("saving fits file")
@@ -1885,7 +1888,7 @@ class PriorFollowup(FastResponseAnalysis):
         t3 = time.time()
 
         self.PosteriorSkymap = outputProbHPMap
-        self._make_posterior_fits()
+        #self._make_posterior_fits()
         print("finished posterior saving, took {} s".format(t3 - t1))
 
     def upper_limit(self):
@@ -2172,7 +2175,7 @@ class PointSourceFollowup(FastResponseAnalysis):
         self.save_items["ns"] = ns
         return ts, ns
 
-    def find_coincident_events(self, custom_events=None):
+    def find_coincident_events(self, print_events=False, custom_events=None):
         r"""Find "coincident events" for the analysis.
         These are ontime events that satisfy:
 

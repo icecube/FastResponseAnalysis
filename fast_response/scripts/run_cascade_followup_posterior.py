@@ -18,7 +18,7 @@ parser.add_argument('--skymap', type=str, default=None,
                     help='path to skymap')
 parser.add_argument('--time', type=float, default=None,
                     help='Time of the alert event (mjd)')
-parser.add_argument('--deltaT', type=float, default=1000,
+parser.add_argument('--tw', type=float, default=1000,
                     help='Time of the analysis (s)')
 parser.add_argument('--gcn_notice_num', default=0, type=int,
                     help="Number of GCN circular. If not set, links to automated notice")
@@ -50,7 +50,7 @@ if 'https://roc.icecube.wisc.edu' in args.skymap:
     args.skymap=saved_skymaps_path+skymap_filename
 
 all_results = {}
-delta_t=args.deltaT
+delta_t=args.tw
 start_time = cascade_time - (delta_t / 86400. / 2.)
 stop_time = cascade_time + (delta_t / 86400. / 2.)
 start = start_time.iso
