@@ -15,6 +15,7 @@ parser.add_argument('--skymap', dest="skymap_file", type=str, required=True,
 parser.add_argument('--nside', type=int, default=512,
                     help='nside to be used with the skymap (default=512)')
 
+args = parser.parse_args()
 
 def main(skymap_file: str, nside: int=512) -> str:
     """Convert a multiorder map to a flat one
@@ -48,5 +49,4 @@ def main(skymap_file: str, nside: int=512) -> str:
     return outfile
 
 if __name__ == "__main__":
-    args = parser.parse_args()
     sys.exit(main(**vars(args)))
