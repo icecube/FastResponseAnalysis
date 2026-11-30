@@ -759,7 +759,7 @@ class FastResponseAnalysis(object):
         try:
             hp.mollview(
                 skymap, coord="C", cmap=cmap, rot=180, cbar=moll_cbar
-            )  # cbar=None) #
+            ) 
         except Exception as e:
             if min_val < 1.0e-16:
                 # for some reason, sometimes have an underflow issue here
