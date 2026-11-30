@@ -23,7 +23,7 @@ parser.add_argument('--time', type=str, required=True,
 parser.add_argument('--name', type=str, required=True,
                     default="name of GW event being followed up",
                     help="name of GW event being followed up")
-parser.add_argument('--tw', default = 1000, type=int, choices={1000},
+parser.add_argument('--tw', default = 1000, type=int,
                     help = 'Time window for the analysis, in sec (default = 1000)')
 parser.add_argument("--seed", type=int, default=0,
                     help="RNG seed to allow reproducilble scrambled test unblinding")
