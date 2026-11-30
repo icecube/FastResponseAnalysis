@@ -101,7 +101,12 @@ class GWFollowupBase(PriorFollowup):
                 ts_prior.data += 2.*(np.log(self.skymap[pre_ts_array.indices]) - ts_norm)
                 ts_prior.data[~np.isfinite(ts_prior.data)] = 0.
                 ts_prior.data[ts_prior.data < 0] = 0.
-                tsd = ts_prior.max(axis=1).A
+                try:
+                    # recent SciPy's have deprecated .A
+                    tsd = ts_prior.max(axis=1).toarray()
+                except AttributeError:
+                    # some ancient SciPy's don't yet have .toarray()
+                    tsd = ts_prior.max(axis=1).A
                 tsd = np.array(tsd)
                 if i ==0: 
                     tss = tsd

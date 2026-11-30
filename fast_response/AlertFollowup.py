@@ -60,7 +60,12 @@ class AlertFollowup(PriorFollowup):
         ts_prior.data += 2.*(np.log(self.skymap[pre_ts_array.indices]) - ts_norm)
         ts_prior.data[~np.isfinite(ts_prior.data)] = 0.
         ts_prior.data[ts_prior.data < 0] = 0.
-        tsd = ts_prior.max(axis=1).A
+        try:
+            # recent SciPy's have deprecated .A
+            tsd = ts_prior.max(axis=1).toarray()
+        except AttributeError:
+            # some ancient SciPy's don't yet have .toarray()
+            tsd = ts_prior.max(axis=1).A
         tsd = np.array(tsd)
         self.tsd = tsd
         return tsd
@@ -127,7 +132,7 @@ class AlertFollowup(PriorFollowup):
         plt.yscale('log')
         plt.xlabel(r'$\sin \delta$', fontsize=20)
         plt.legend(loc=3, frameon=False)
-        plt.ylabel(r'$E^2 \frac{dN_{\nu+\bar{\nu}}}{dEdA} \Big|_{\mathrm{1 TeV}}$ (GeV cm$^{-2}$)', fontsize=20)
+        plt.ylabel(r'$E^2 \frac{dN_{\nu+\bar{\nu}}}{dEdA}|_{\mathrm{1 TeV}}$ (GeV cm$^{-2}$)', fontsize=20)
         plt.ylim(3e-2, 3e2)
         if self.save_output:
             plt.savefig(self.analysispath + '/upper_limit_distribution.png', bbox_inches='tight', dpi=200)
