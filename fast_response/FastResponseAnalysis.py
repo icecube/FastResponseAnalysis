@@ -217,7 +217,10 @@ class FastResponseAnalysis:
         _exp = rf.append_fields(_exp, 'enum', np.full( _exp.size, enum))
 
         # align order of fields to desired dtype
-        aligned_dtype = np.dtype([(name, _exp.dtype[name]) for name in merged_dtype.names])
+        try:
+            aligned_dtype = np.dtype([(name, _exp.dtype[name]) for name in merged_dtype.names])
+        except KeyError as e:
+            raise KeyError("The exp data array is missing one of the fields required for analysis") from e
         _aligned = np.empty(_exp.shape, dtype=aligned_dtype)
         for field in aligned_dtype.names:
             _aligned[field] = _exp[field]
