@@ -80,11 +80,11 @@ class PosteriorReportGenerator(ReportGenerator):
                                   ('obsdate', obsdate)]:
                 self.make_new_command(f, name, command)
             for plot_name, plot_path in [
-                                         ('PriorSkymap', "PriorSkymap.png"),
-                                         ('PosteriorSkymap', "PosteriorMap.png"),
-                                         ('PosteriorSkymapZoom',"PosteriorMapZoomed.png"),
-                                         ('NsProfilePlot',"nsProfilePlot.png"),
-                                         ("PosteriorSkymapZoomWNeutrinos","PosteriorMapZoomedLog.png")
+                                         ('PriorSkymap', self.analysisid +"_PriorSkymap.png"),
+                                         ('PosteriorSkymap', self.analysisid +"_PosteriorMap.png"),
+                                         ('PosteriorSkymapZoom',self.analysisid +"_PosteriorMapZoomed.png"),
+                                         ('NsProfilePlot',self.analysisid +"_nsProfilePlot.png"),
+                                         ("PosteriorSkymapZoomWNeutrinos",self.analysisid +"_PosteriorMapZoomedLog.png")
                                          ]:
                 if os.path.isfile(self.dirname + '/' + plot_path):
                     f.write(

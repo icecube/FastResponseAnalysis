@@ -4,7 +4,7 @@ import seaborn as sns
 import matplotlib.pyplot as plt
 import matplotlib as mpl
 import meander
-
+from matplotlib.text import Text
 
 def plot_zoom(scan, ra, dec, title, reso=3, var="pVal", range=[0, 6], cmap=None):
     """
@@ -396,3 +396,166 @@ def make_public_zoom_skymap(skymap, events, ra, dec, with_contour=True, name="te
     )
     plt.savefig(f"./{name}_skymap_zoom_public.png", bbox_inches="tight", dpi=300)
     plt.close()
+def _plot_zoom_skymap(skymap,
+                    nPix_zoom,
+                    reso,
+                    ramax,
+                    decmax,
+                    prob_map,
+                    contour_map,
+                    title="Posterior Skymap",
+                    log_scale=False,
+                    events=None,
+                    ang_scale=1
+                ):
+    """Plots a zoom-in healpix skymap.  Intended use is as a helper function
+    for posterior skymaps so may not allow full functionality in other places
+    
+    Parameters
+    -----------
+    skymap: array
+        The skymap you want plotted
+    ramax, decmax: float, float
+        the positions to center around in radians
+    nPix_zoom: the number of pixels to plot
+    reso: float
+        reso to be passed to gnomview
+    prob_map: float array
+        a linear version of the skymap used for colorbar plotting
+    contour_map: float array
+        a version of the skymap including zeros for making the countour
+    title: str
+        title for the map
+    log_scale: bool
+        whether this is plotting a log or linear plot
+    events: array
+        event array to plot
+    ang_scale: float
+        factor to rescale the sigmas by (for backwards compatibility)
+
+    """
+    
+    hp.visufunc.gnomview(
+                map=skymap,
+                hold=True,
+                title=title,
+                rot=(ramax * 180 / np.pi, decmax * 180 / np.pi, 0),
+                xsize=nPix_zoom,
+                ysize=nPix_zoom,
+                reso=reso,
+                bgcolor="white",
+                badcolor="grey",
+                margins=(0.02, 0.02, 0.05, 0),
+                notext=True,
+                cbar=False,
+            )
+    hp.graticule(verbose=True)
+    plot_labels(
+                decmax, ramax, reso, nPix=nPix_zoom, label_scale=0.97
+            )
+    ax = plt.gca()
+    for obj in ax.findobj(lambda artist: isinstance(artist, Text)):
+        obj.set_fontsize(30)
+    if log_scale:
+        _log_colorbar(prob_map)
+    else:
+        _linear_colorbar(prob_map)
+    theta, phi = plot_contours([.9], contour_map) #Requires full skymap for this
+    hp.projplot(theta[0], phi[0], linewidth=2.0, c="lawngreen")
+    for i in range(1, len(theta)):
+        hp.projplot(theta[i], phi[i], linewidth=2.0, c="lawngreen", label=None)
+    
+    if events is not None and len(events) != 0:
+        plot_events(
+            events["dec"],
+            events["ra"],
+            events["sigma"] * ang_scale,
+            col=["red"] * len(events["dec"]),
+        )
+
+def _linear_colorbar(prob_map):
+    vmax = np.nanmax(prob_map)
+    plot_color_bar(
+        range=[0, vmax],
+        cmap="viridis",
+        col_label=r"Posterior PDF",
+        offset=0,
+        labels=[0, "{0:.1e}".format(vmax / 2), "{0:.2e}".format(vmax)],
+        loc=[0.86, 0.2, 0.03, 0.6],
+        ticks=[0, vmax / 2, vmax],
+    )
+
+
+def _log_colorbar(prob_map):
+    log_max = np.nanmax(np.log10(prob_map))
+    vmax = np.nanmax(prob_map)
+    positive = prob_map[np.isfinite(prob_map) & (prob_map != 0)]
+    plot_color_bar(
+        range=[np.log10(positive.min()), log_max],
+        cmap="viridis",
+        col_label=r"Posterior PDF",
+        offset=0,
+        labels=[
+            "{0:.1e}".format(10 ** (log_max - 2)),
+            "{0:.1e}".format(10 ** (log_max - 1)),
+            "{0:.1e}".format(10 ** log_max),
+        ],
+        loc=[0.86, 0.2, 0.03, 0.6],
+        ticks=[np.log10(vmax / 100), np.log10(vmax / 10), np.log10(vmax)],
+    )
+def _plot_ns_profiles(finalProbs,val):
+    """Helper function for posterior
+    
+    Choose a bunch of points in (ra,dec) space and plots the ns profiles at those points. 
+    Only parameter that it takes is the finalProbs dictionary from the posterior code
+    which stores the point and the posterior result produced by the calculation
+
+    finalProbs and val are computed in the posterior calculation. val is the raw scan output
+    while final probs is the stored posterior value with ra,dec keys
+
+    """
+    threshold_prob_for_plots = list(
+        sorted(
+            [
+                k
+                for k, v in Counter(list(finalProbs.values())).items()
+                if v == 1
+            ],
+            reverse=True,
+        )
+    )
+    counterJump = min(max(int(len(threshold_prob_for_plots) / 30), 5),25)
+
+    psToPlot = []
+    for i in range(0, len(threshold_prob_for_plots), counterJump):
+        p = threshold_prob_for_plots[i]
+        psToPlot.append(p)
+        if i > len(threshold_prob_for_plots):
+            break
+    filtered_probs = {k: v for (k, v) in finalProbs.items() if v in psToPlot}
+
+    cmap = mpl.cm.ScalarMappable(
+        norm=mpl.colors.Normalize(
+            min(threshold_prob_for_plots), max(threshold_prob_for_plots)
+        ),
+        cmap=plt.get_cmap("viridis"),
+    )
+
+    for pix in filtered_probs:
+        total_val = finalProbs[pix]
+        theta, phi = hp.pix2ang(nside, pix)
+
+        dec = np.pi / 2 - theta
+        ra = phi
+        temp_val = val[(val["ra"] == ra) & (val["dec"] == dec)]
+        nss_temp = temp_val["nsignal"]
+        TS_temp = temp_val["TS_spatial_prior_0"] / 2
+
+        totalLog = logsumexp(TS_temp)
+        p_temp = np.exp(TS_temp - totalLog)
+        plt.plot(nss_temp, p_temp, color=cmap.to_rgba(total_val))
+    cmap.set_array([])
+    cbar = plt.colorbar(cmap)
+    cbar.set_label("Pixel Probability", fontsize=30)
+    plt.xlabel("ns", fontsize=30)
+    plt.ylabel("probability", fontsize=30)

@@ -773,7 +773,7 @@ class FastResponseAnalysis(object):
         try:
             hp.mollview(
                 skymap, coord="C", cmap=cmap, rot=180, cbar=moll_cbar
-            )  # cbar=None) #
+            )  
         except Exception as e:
             if min_val < 1.0e-16:
                 # for some reason, sometimes have an underflow issue here
@@ -1555,168 +1555,43 @@ class PriorFollowup(FastResponseAnalysis):
             for obj in text_objs:
                 obj.set_fontsize(30)
             plt.savefig(os.path.join(plotting_location, f"{self.analysisid}_PosteriorMap.png"))
-
             plt.close()
 
             # plot zoomed
             fig, ax = plt.subplots(1, 1, figsize=(10, 10))
             plt.sca(ax)
-            hp.visufunc.gnomview(
-                map=outputProbHPMapPlotting,
-                hold=True,
-                title="Posterior Skymap",
-                rot=(ramax * 180 / np.pi, decmax * 180 / np.pi, 0),
-                xsize=nPix_zoom,
-                ysize=nPix_zoom,
-                reso=reso,
-                bgcolor="white",
-                badcolor="grey",
-                margins=(0.02, 0.02, 0.05, 0),
-                notext=True,
-                cbar=False,
-            )
-            hp.graticule(verbose=True)
-            plotting_utils.plot_labels(
-                decmax, ramax, reso, nPix=nPix_zoom, label_scale=0.97
-            )
-            ax = plt.gca()
-            text_objs = ax.findobj(lambda artist: isinstance(artist, Text))
-            for obj in text_objs:
-                obj.set_fontsize(30)
-            plotting_utils.plot_color_bar(
-                range=[0, np.nanmax(outputProbHPMapPlotting)],
-                cmap="viridis",
-                col_label=r"Posterior PDF",
-                offset=0,
-                labels=[
-                    0,
-                    "{0:.1e}".format(np.nanmax(outputProbHPMapPlotting) / 2),
-                    "{0:.2e}".format(np.nanmax(outputProbHPMapPlotting)),
-                ],
-                loc=[0.86, 0.2, 0.03, 0.6],
-                ticks=[0,np.nanmax(outputProbHPMapPlotting) / 2,np.nanmax(outputProbHPMapPlotting)]
-
-            )
-            theta, phi = plotting_utils.plot_contours([0.9], outputProbHPMap)
-            hp.projplot(theta[0], phi[0], linewidth=2.0, c="lawngreen")
-            for i in range(1, len(theta)):
-                hp.projplot(theta[i], phi[i], linewidth=2.0, c="lawngreen", label=None)
-            plt.savefig(os.path.join(plotting_location, f"{self.analysisid}_PosteriorMapZoomed.png"))
+            plotting_utils._plot_zoom_skymap(outputProbHPMapPlotting, nPix_zoom, reso, ramax, decmax, 
+                                            outputProbHPMapPlotting, outputProbHPMap,ang_scale=self._angScale)
+            plt.savefig(os.path.join(plotting_location, f"{self.analysisid}_PosteriorMapZoomed.png"),
+                    bbox_inches="tight",pad_inches=0.3)
             plt.close()
+            
+            if custom_events is not None and len(custom_events) != 0:
+                events = np.concatenate((self.llh.exp, custom_events))
+            else:
+                events = self.llh.exp
+            events = events[
+                (events["time"] < self.stop) & (events["time"] > self.start)
+            ]
 
             # plot zoomed with events
             fig, ax = plt.subplots(1, 1, figsize=(10, 10))
             plt.sca(ax)
-            hp.visufunc.gnomview(
-                map=outputProbHPMapPlotting,
-                hold=True,
-                title="Posterior Skymap",
-                rot=(ramax * 180 / np.pi, decmax * 180 / np.pi, 0),
-                xsize=nPix_zoom,
-                ysize=nPix_zoom,
-                reso=reso,
-                bgcolor="white",
-                badcolor="grey",
-                margins=(0.02, 0.02, 0.05, 0),
-                notext=True,
-                cbar=False,
-            )
-            hp.graticule(verbose=True)
-            plotting_utils.plot_labels(
-                decmax, ramax, reso, nPix=nPix_zoom, label_scale=0.97
-            )
-            ax = plt.gca()
-            text_objs = ax.findobj(lambda artist: isinstance(artist, Text))
-            for obj in text_objs:
-                obj.set_fontsize(30)
-            plotting_utils.plot_color_bar(
-                range=[0, np.nanmax(outputProbHPMapPlotting)],
-                cmap="viridis",
-                col_label=r"Posterior PDF",
-                offset=0,
-                labels=[
-                    0,
-                    "{0:.1e}".format(np.nanmax(outputProbHPMapPlotting) / 2),
-                    "{0:.2e}".format(np.nanmax(outputProbHPMapPlotting)),
-                ],
-                loc=[0.86, 0.2, 0.03, 0.6],
-                ticks=[0,np.nanmax(outputProbHPMapPlotting) / 2,np.nanmax(outputProbHPMapPlotting)]
-            )
-            theta, phi = plotting_utils.plot_contours([0.9], outputProbHPMap)
-            hp.projplot(theta[0], phi[0], linewidth=2.0, c="lawngreen")
-            for i in range(1, len(theta)):
-                hp.projplot(theta[i], phi[i], linewidth=2.0, c="lawngreen", label=None)
-            if custom_events is not None and len(custom_events) != 0:
-                events = np.concatenate((self.llh.exp, custom_events))
-            else:
-                events = self.llh.exp
-            events = events[
-                (events["time"] < self.stop) & (events["time"] > self.start)
-            ]
-            plotting_utils.plot_events(
-                events["dec"],
-                events["ra"],
-                events["sigma"] * self._angScale,
-                col=["red"] * len(events["dec"]),
-            )
-            plt.savefig(os.path.join(plotting_location, f"{self.analysisid}_PosteriorMapZoomedWithEvents.png"))
+            plotting_utils._plot_zoom_skymap(outputProbHPMapPlotting, nPix_zoom, reso, ramax, decmax, 
+                            outputProbHPMapPlotting, outputProbHPMap,events=events,ang_scale=self._angScale
+                        )
+            plt.savefig(os.path.join(plotting_location, f"{self.analysisid}_PosteriorMapZoomedWithEvents.png"),
+                        bbox_inches="tight",pad_inches=0.3)
             plt.close()
 
+            
             fig, ax = plt.subplots(1, 1, figsize=(10, 10))
             plt.sca(ax)
-            hp.visufunc.gnomview(
-                map=np.log10(outputProbHPMapPlotting),
-                hold=True,
-                title="Posterior Skymap (Log p)",
-                rot=(ramax * 180 / np.pi, decmax * 180 / np.pi, 0),
-                xsize=nPix_zoom,
-                ysize=nPix_zoom,
-                reso=reso,
-                bgcolor="white",
-                badcolor="grey",
-                margins=(0.02, 0.02, 0.05, 0),
-                notext=True,
-                cbar=False,
-            )
-            hp.graticule(verbose=True)
-            plotting_utils.plot_labels(
-                decmax, ramax, reso, nPix=nPix_zoom, label_scale=0.97
-            )
-            ax = plt.gca()
-            text_objs = ax.findobj(lambda artist: isinstance(artist, Text))
-            for obj in text_objs:
-                obj.set_fontsize(30)
-            plotting_utils.plot_color_bar(
-                range=[np.log10(outputProbHPMapPlotting[np.isfinite(outputProbHPMapPlotting) & (outputProbHPMapPlotting != 0)].min()), np.nanmax(np.log10(outputProbHPMapPlotting))],
-                cmap="viridis",
-                col_label=r"Posterior PDF",
-                offset=0,
-                labels=[
-                    "{0:.1e}".format(np.nanmax(np.log10(outputProbHPMapPlotting)) / 100),
-                    "{0:.1e}".format(np.nanmax(np.log10(outputProbHPMapPlotting)) / 10),
-                    "{0:.2e}".format(np.nanmax(np.log10(outputProbHPMapPlotting))),
-                ],
-                loc=[0.86, 0.2, 0.03, 0.6],
-                ticks=[np.log10(np.nanmax(outputProbHPMapPlotting) / 100) ,np.log10(np.nanmax(outputProbHPMapPlotting) / 10) ,np.log10(np.nanmax(outputProbHPMapPlotting))]
-            )
-            theta, phi = plotting_utils.plot_contours([0.9], outputProbHPMap)
-            hp.projplot(theta[0], phi[0], linewidth=2.0, c="lawngreen")
-            for i in range(1, len(theta)):
-                hp.projplot(theta[i], phi[i], linewidth=2.0, c="lawngreen", label=None)
-            if custom_events is not None and len(custom_events) != 0:
-                events = np.concatenate((self.llh.exp, custom_events))
-            else:
-                events = self.llh.exp
-            events = events[
-                (events["time"] < self.stop) & (events["time"] > self.start)
-            ]
-            plotting_utils.plot_events(
-                events["dec"],
-                events["ra"],
-                events["sigma"] * self._angScale,
-                col=["red"] * len(events["dec"]),
-            )
-            plt.savefig(os.path.join(plotting_location, f"{self.analysisid}_PosteriorMapZoomedLog.png"))
+            plotting_utils._plot_zoom_skymap(np.log10(outputProbHPMapPlotting), nPix_zoom, reso, ramax, decmax, 
+                            outputProbHPMapPlotting, outputProbHPMap,events=events,log_scale=True,ang_scale=self._angScale
+                        )
+            plt.savefig(os.path.join(plotting_location, f"{self.analysisid}_PosteriorMapZoomedLog.png"),
+                        bbox_inches="tight",pad_inches=0.3)
             plt.close()
 
             # Zoom in much further
@@ -1726,160 +1601,16 @@ class PriorFollowup(FastResponseAnalysis):
 
             fig, ax = plt.subplots(1, 1, figsize=(10, 10))
             plt.sca(ax)
-            hp.visufunc.gnomview(
-                map=outputProbHPMapPlotting,
-                hold=True,
-                title="Posterior Skymap",
-                rot=(ramax * 180 / np.pi, decmax * 180 / np.pi, 0),
-                xsize=nPix_zoom,
-                ysize=nPix_zoom,
-                reso=reso,
-                bgcolor="white",
-                badcolor="grey",
-                margins=(0.02, 0.02, 0.05, 0),
-                notext=True,
-                cbar=False,
-            )
-            hp.graticule(verbose=True)
-            plotting_utils.plot_labels(
-                decmax, ramax, reso, nPix=nPix_zoom, label_scale=0.97
-            )
-            ax = plt.gca()
-            text_objs = ax.findobj(lambda artist: isinstance(artist, Text))
-            for obj in text_objs:
-                obj.set_fontsize(30)
-            labels = [
-                0,
-                "{0:.1e}".format(np.nanmax(outputProbHPMapPlotting) / 2),
-                "{0:.2e}".format(np.nanmax(outputProbHPMapPlotting)),
-            ]
-            
-            plotting_utils.plot_color_bar(
-                range=[0, np.nanmax(outputProbHPMapPlotting)],
-                cmap="viridis",
-                col_label=r"Posterior PDF",
-                offset=0,
-                labels=labels,
-                loc=[0.86, 0.2, 0.03, 0.6],
-                ticks=[0,np.nanmax(outputProbHPMapPlotting) / 2,np.nanmax(outputProbHPMapPlotting)]
-            )
-
-            theta, phi = plotting_utils.plot_contours([0.9], outputProbHPMap)
-            hp.projplot(theta[0], phi[0], linewidth=2.0, c="lawngreen")
-            for i in range(1, len(theta)):
-                hp.projplot(theta[i], phi[i], linewidth=2.0, c="lawngreen", label=None)
-
-            if custom_events is not None and len(custom_events) != 0:
-                events = np.concatenate((self.llh.exp, custom_events))
-            else:
-                events = self.llh.exp
-            events = events[
-                (events["time"] < self.stop) & (events["time"] > self.start)
-            ]
-
-            plotting_utils.plot_events(
-                events["dec"],
-                events["ra"],
-                events["sigma"] * self._angScale,
-                col=["red"] * len(events["dec"]),
-            )
-            plt.savefig(os.path.join(plotting_location, f"{self.analysisid}_PosteriorMapZoomed1DegWithEvents.png"))
+            plotting_utils._plot_zoom_skymap(outputProbHPMapPlotting, nPix_zoom, reso, ramax, decmax, 
+                            outputProbHPMapPlotting, outputProbHPMap,events=events,ang_scale=self._angScale
+                        )
+            plt.savefig(os.path.join(plotting_location, f"{self.analysisid}_PosteriorMapZoomed1DegWithEvents.png"),
+                        bbox_inches="tight",pad_inches=0.3)
             plt.close()
 
-            # plot zoomed
+            # plot ns vs probability for some specific points
             fig, ax = plt.subplots(1, 1, figsize=(10, 10))
-            plt.sca(ax)
-            hp.visufunc.gnomview(
-                map=outputProbHPMapPlotting,
-                hold=True,
-                title="Posterior Skymap",
-                rot=(ramax * 180 / np.pi, decmax * 180 / np.pi, 0),
-                xsize=nPix_zoom,
-                ysize=nPix_zoom,
-                reso=reso,
-                bgcolor="white",
-                badcolor="grey",
-                margins=(0.02, 0.02, 0.05, 0),
-                notext=True,
-                cbar=False,
-            )
-            hp.graticule(verbose=True)
-            plotting_utils.plot_labels(
-                decmax, ramax, reso, nPix=nPix_zoom, label_scale=0.97
-            )
-            ax = plt.gca()
-            text_objs = ax.findobj(lambda artist: isinstance(artist, Text))
-            for obj in text_objs:
-                obj.set_fontsize(30)
-            plotting_utils.plot_color_bar(
-                range=[0, np.nanmax(outputProbHPMapPlotting)],
-                cmap="viridis",
-                col_label=r"Posterior PDF",
-                offset=0,
-                labels=[
-                    0,
-                    "{0:.1e}".format(np.nanmax(outputProbHPMapPlotting) / 2),
-                    "{0:.2e}".format(np.nanmax(outputProbHPMapPlotting)),
-                ],
-                loc=[0.86, 0.2, 0.03, 0.6],
-                ticks=[0,np.nanmax(outputProbHPMapPlotting) / 2,np.nanmax(outputProbHPMapPlotting) ]
-            )
-            theta, phi = plotting_utils.plot_contours([0.9], outputProbHPMap)
-
-            hp.projplot(theta[0], phi[0], linewidth=2.0, c="lawngreen")
-            for i in range(1, len(theta)):
-                hp.projplot(theta[i], phi[i], linewidth=2.0, c="lawngreen", label=None)
-            plt.savefig(os.path.join(plotting_location, f"{self.analysisid}_PosteriorMapZoomed1Deg.png"))
-            plt.close()
-
-            # plot ns vs probability for some specific points, could use a cleaner method of choosing points
-            fig, ax = plt.subplots(1, 1, figsize=(10, 10))
-            threshold_prob_for_plots = list(
-                sorted(
-                    [
-                        k
-                        for k, v in Counter(list(finalProbs.values())).items()
-                        if v == 1
-                    ],
-                    reverse=True,
-                )
-            )
-            # threshold_prob_for_plots=[k for k in threshold_prob_for_plots if k>0]
-            counterJump = min(max(int(len(threshold_prob_for_plots) / 30), 5),50)
-
-            psToPlot = []
-            for i in range(0, len(threshold_prob_for_plots), counterJump):
-                p = threshold_prob_for_plots[i]
-                psToPlot.append(p)
-                if i > len(threshold_prob_for_plots):
-                    break
-            filtered_probs = {k: v for (k, v) in finalProbs.items() if v in psToPlot}
-
-            cmap = mpl.cm.ScalarMappable(
-                norm=mpl.colors.Normalize(
-                    min(threshold_prob_for_plots), max(threshold_prob_for_plots)
-                ),
-                cmap=plt.get_cmap("viridis"),
-            )
-
-            for pix in filtered_probs:
-                total_val = finalProbs[pix]
-                theta, phi = hp.pix2ang(nside, pix)
-
-                dec = np.pi / 2 - theta
-                ra = phi
-                temp_val = val[(val["ra"] == ra) & (val["dec"] == dec)]
-                nss_temp = temp_val["nsignal"]
-                TS_temp = temp_val["TS_spatial_prior_0"] / 2
-
-                totalLog = logsumexp(TS_temp)
-                p_temp = np.exp(TS_temp - totalLog)
-                plt.plot(nss_temp, p_temp, color=cmap.to_rgba(total_val))
-            cmap.set_array([])
-            cbar = plt.colorbar(cmap)
-            cbar.set_label("Pixel Probability", fontsize=30)
-            plt.xlabel("ns", fontsize=30)
-            plt.ylabel("probability", fontsize=30)
+            plotting_utils._plot_ns_profiles(finalProbs,val)
             plt.savefig(os.path.join(plotting_location, f"{self.analysisid}_nsProfilePlot.png"))
             plt.close()
 
