@@ -5,6 +5,7 @@ import matplotlib.pyplot as plt
 import matplotlib as mpl
 import meander
 from matplotlib.text import Text
+from collections import Counter
 
 def plot_zoom(scan, ra, dec, title, reso=3, var="pVal", range=[0, 6], cmap=None):
     """
