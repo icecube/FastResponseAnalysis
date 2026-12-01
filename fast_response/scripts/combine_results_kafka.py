@@ -216,7 +216,7 @@ def parse_notice(params, wait_for_llama=False, heartbeat=False):
     collected_results['ref_ID'] = event_name_params[0]
     collected_results['reference'] = {
             "gcn.notices.LVK.alert": name,
-            "skymap_filename": params['event']['skymap_filename'],
+            "skymap_filename": params["urls"]["skymap"], #params['event']['skymap_filename'],
             }
     collected_results['datasample'] = "HE Tracks"
 
