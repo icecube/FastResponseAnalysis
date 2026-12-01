@@ -166,7 +166,9 @@ Performance plots will be saved and a report with the results generated in the s
 ## Tutorial: Posterior Skymaps
 For tracks, cascades and GW the script each has a X_posterior.py script. These should have the same arguments as the primary script and can be called with the same arguments. This uses the same FRA standard where if "test" is in the name (including suffix) of the analysis the experimental data will be scrambled
 
+```python
 python run_gw_followup_posterior.py --name="S191216ap Update" --time=58833.89836 --skymap="https://gracedb.ligo.org/api/superevents/S191216ap/files/LALInference.fits.gz,0"
+```
 
 This will print "Starting Posterior Calc" when entering the posterior function, followed by some tracking messages ("Running posterior scans"," Done running posterior scans. Starting integration"). When the calculation is done it will print "Finished posterior calc, took X s" before starting with the plotting and fits file production. When that is finished a final message will indicate the completion and the time to generate the map. During plotting several messages with intervals will print. These are a biproduct of the plotting and indicate information about the size of the printed region
 
