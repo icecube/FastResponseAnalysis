@@ -566,7 +566,7 @@ if args.run_live:
             if notice['alert_type'].lower() == 'retraction':
                 # retractions are not run
                 continue
-            process_gcn(notice, wair_for_llama=args.wait_for_llama, heartbeat=args.heartbeat)
+            parse_notice(notice, wait_for_llama=args.wait_for_llama, heartbeat=args.heartbeat)
             logger.info('Done.')
 
 else:
