@@ -1,3 +1,4 @@
+import os, json, datetime
 import seaborn as sns
 import numpy as np
 import pandas as pd
@@ -8,6 +9,16 @@ from matplotlib.patches import Patch
 mpl.use('agg')
 import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
+
+use_urllib2 = True
+try:
+    import urllib2, urllib
+except:
+    use_urllib2 = False
+    import urllib.request, urllib.parse, urllib.error
+
+from dotenv import load_dotenv
+load_dotenv()
 
 ############################# Plotting Parameters #############################
 mpl.use('agg')
@@ -237,4 +248,73 @@ def make_rate_plots(time_window, run_table, query_events, dirname, season='neutr
         plt.locator_params(axis='x', nbins = 8)
         plt.grid(b = True, axis = 'y', alpha = 0.3)
         plt.savefig('{}/{}_plot.png'.format(dirname, rate))
-        
+
+def query_db_runs(self, time_window):
+    """ Queries IceCube Live for the ontime window, 
+    plus 8 hours on either side (or as much as possible, if in realtime)
+
+    Parameters
+    -----------
+    time_window: tuple of astropy.time Time objects
+        (start, stop) for the analysis, in mjd
+    
+    Returns
+    ----------
+    dict: 
+        table of runs loaded, and status of the runs
+    """
+    
+    run_url = 'https://live.icecube.wisc.edu/run_info/' 
+    user = os.getenv('IC_USER')
+    pasw = os.getenv('IC_PASS')
+    run_query = {'user':user, 'pass':pasw,
+                    'start':(Time(time_window[0],precision=0)
+                            - TimeDelta(8*3600,format='sec')).iso,
+                    'stop': (Time(time_window[1],precision=0)
+                            + TimeDelta(8*3600,format='sec')).iso}
+    now = Time(datetime.datetime.now()+datetime.timedelta(hours=6),scale='utc',precision=0)
+    if use_urllib2:
+        run_table = json.loads(urllib2.urlopen(
+            urllib2.Request(run_url, urllib.urlencode(run_query)),
+            timeout=500).read())
+    else:
+        req_data = urllib.parse.urlencode(run_query).encode("utf-8")
+        req = urllib.request.Request(run_url)
+        with urllib.request.urlopen(req, data=req_data, timeout=500) as fi:
+            run_table = json.load(fi)
+
+    #add duration to run table
+    for run in run_table:
+        runstart = Time(run['start'],format='iso',scale='utc')
+        if run['stop'] is None:
+            runstop  = now
+            run['stop']=runstop.iso
+        else:
+            runstop  = Time(run['stop'],scale='utc',precision=0)
+
+        dt=int((runstop-runstart).sec)
+        hours = int(dt)//3600
+        minutes = int(dt)//60-hours*60
+        seconds = dt%60
+
+        livetime = (min(time_window[1],runstop)-
+                    max(time_window[0],runstart)).sec
+        run['livetime'] = livetime if livetime > 0 else 0
+        if (run['livetime'] > 86400. * 2) or (hours > 100):
+            run['livetime'] = 0
+            run['stop'] = run['start']
+            dt=0
+            hours = 0
+            minutes = 0
+            seconds = 0
+
+        run['duration_sec'] = dt
+        run['duration'] = "{:01d}:{:02d}:{:02d}".format(hours,minutes,seconds)
+        run['OK'] = ("OK" if run['status'] in ['SUCCESS']
+                        and run['lightmode'] in ['dark']
+                        and run['filter_mode'] in ['PhysicsFiltering']
+                        and run['run_mode'] in ['PhysicsTrig']
+                        else "NotOK"
+                        )
+
+    return run_table
