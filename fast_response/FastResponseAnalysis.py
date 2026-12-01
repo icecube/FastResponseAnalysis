@@ -12,6 +12,7 @@ from collections import Counter
 import h5py
 import healpy as hp
 import numpy as np
+from numpy.lib import recfunctions as recfuncs
 import seaborn as sns
 import matplotlib as mpl
 import matplotlib.pyplot as plt
@@ -1345,7 +1346,7 @@ class PriorFollowup(FastResponseAnalysis):
         """
         Wrapper to derive the conversion from flux to average ns for a skymap
         """
-        if self.inj == None:
+        if self.inj is None:
             self.initialize_injector()
         return self.inj.flux2mu(flux)
 
@@ -1375,6 +1376,7 @@ class PriorFollowup(FastResponseAnalysis):
         plotting_location=None,
         custom_events=None,
         use_flux=False,
+        scan_nsigma=5
     ):
         r"""
         Creates a posterior map for a prior skymap analysis. This is a bayesian posterior 
@@ -1395,6 +1397,10 @@ class PriorFollowup(FastResponseAnalysis):
         use_flux: boolean
             determines whether flux_to_test is treated as ns or flux
             If true, determine the ns by multiplying by a declination/index dependent flux to ns factor
+        scan_nsigma: float
+            Number of sigma from center of each neutrino to scan. You might want this to be larger than
+            the number used in the default
+        
         ----------------
         """
         # Posterior Approach
@@ -1402,6 +1408,8 @@ class PriorFollowup(FastResponseAnalysis):
         # Compute the entire likelihood space P(X | RA, DEC, ns, gamma)
         # Apply Bayes rule, marginalize over nuisance parameters to get P(RA, DEC | X)
         assert self._fix_index
+        if(scan_nsigma is None):
+            scan_nsigma=self._pixel_scan_nsigma
         print("Starting Posterior Calc")
         t1 = time.time()
         val = None
@@ -1434,7 +1442,7 @@ class PriorFollowup(FastResponseAnalysis):
                 scramble=False,
                 spatial_prior=spatial_prior,
                 time_mask=[self.duration / 2.0, self.centertime],
-                pixel_scan=[nside, self._pixel_scan_nsigma],
+                pixel_scan=[nside,scan_nsigma],
                 fixed=["nsignal"],
                 nsignal=np.array(
                     [fluxT * conversion for conversion in nsPerFluxArr], dtype=float
@@ -1566,10 +1574,19 @@ class PriorFollowup(FastResponseAnalysis):
                     bbox_inches="tight",pad_inches=0.3)
             plt.close()
             
+
+            exp_temp=recfuncs.append_fields(
+                    self.llh.exp,
+                    "is_mc",np.zeros(len(self.llh.exp), dtype=np.int8),  usemask=False,
+                )
             if custom_events is not None and len(custom_events) != 0:
-                events = np.concatenate((self.llh.exp, custom_events))
+                mc_temp=recfuncs.append_fields(
+                                    custom_events,
+                                    "is_mc",np.ones(len(custom_events), dtype=np.int8),  usemask=False,
+                                )
+                events = np.concatenate((exp_temp, mc_temp))
             else:
-                events = self.llh.exp
+                events = exp_temp
             events = events[
                 (events["time"] < self.stop) & (events["time"] > self.start)
             ]
@@ -1610,7 +1627,7 @@ class PriorFollowup(FastResponseAnalysis):
 
             # plot ns vs probability for some specific points
             fig, ax = plt.subplots(1, 1, figsize=(10, 10))
-            plotting_utils._plot_ns_profiles(finalProbs,val)
+            plotting_utils._plot_ns_profiles(finalProbs,val,nside)
             plt.savefig(os.path.join(plotting_location, f"{self.analysisid}_nsProfilePlot.png"))
             plt.close()
 

@@ -467,11 +467,15 @@ def _plot_zoom_skymap(skymap,
         hp.projplot(theta[i], phi[i], linewidth=2.0, c="lawngreen", label=None)
     
     if events is not None and len(events) != 0:
+        if("is_mc" in events.dtype.names):
+            cols=["red" if k==0 else "black" for k in events["is_mc"]]
+        else:
+            cols=["red"] * len(events["dec"])
         plot_events(
             events["dec"],
             events["ra"],
             events["sigma"] * ang_scale,
-            col=["red"] * len(events["dec"]),
+            col=cols,
         )
 
 def _linear_colorbar(prob_map):
@@ -504,7 +508,7 @@ def _log_colorbar(prob_map):
         loc=[0.86, 0.2, 0.03, 0.6],
         ticks=[np.log10(vmax / 100), np.log10(vmax / 10), np.log10(vmax)],
     )
-def _plot_ns_profiles(finalProbs,val):
+def _plot_ns_profiles(finalProbs,val,nside):
     """Helper function for posterior
     
     Choose a bunch of points in (ra,dec) space and plots the ns profiles at those points. 
