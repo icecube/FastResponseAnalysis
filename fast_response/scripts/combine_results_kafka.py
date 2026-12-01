@@ -8,14 +8,15 @@ import matplotlib.pyplot as plt
 import io, time, os, glob, subprocess, sys
 import argparse
 import json, pickle
-from gcn_kafka import Consumer, Producer
+from gcn_kafka                          import Consumer, Producer
 import numpy as np
-from astropy.time import Time
+from astropy.time                       import Time
 import dateutil.parser
-from datetime import datetime
-from fast_response.slack_posters.slack import slackbot
-from fast_response.web_utils import updateGW_public
-from dotenv import load_dotenv
+from datetime                           import datetime
+from fast_response.slack_posters.slack  import slackbot
+from fast_response.web_utils            import updateGW_public
+from fast_response.make_ontime_plots    import query_db_runs
+from dotenv                             import load_dotenv
 
 load_dotenv()
 
@@ -43,42 +44,67 @@ consumer = Consumer(client_id=client_id,
 consumer.subscribe(['igwn.gwalert'])
 
 def SendAlert(results=None):
-        if results is None:
-            logger.fatal('Found no alert to send')
+    '''Send a REAL alert to gcn.nasa.gov
+
+    Parameters:
+    ----------
+    results (dict):
+        dictionary of results to send (formatted according to GCN schema)
+    '''
+    if results is None:
+        logger.fatal('Found no alert to send')
         
-        producer = Producer(client_id=prod_id,
-                            client_secret=prod_secret,
-                            domain='gcn.nasa.gov')
+    producer = Producer(client_id=prod_id,
+                        client_secret=prod_secret,
+                        domain='gcn.nasa.gov')
         
-        if 'MS' in results['ref_ID']:
-            logger.warning('Found MDC alert, not sending results to prod topic!')
-            return 1
-        else:
-            topic = 'gcn.notices.icecube.lvk_nu_track_search'
-        
-        logger.info('sending to {} on gcn.nasa.gov'.format(topic))
-        sendme = json.dumps(results)
-        producer.produce(topic, sendme.encode())
-        ret = producer.flush()
-        return ret
+    if 'MS' in results['ref_ID']:
+        logger.warning('Found MDC alert, not sending results to prod topic!')
+        return 1
+    else:
+        topic = 'gcn.notices.icecube.lvk_nu_track_search'
+    
+    logger.info('sending to {} on gcn.nasa.gov'.format(topic))
+    sendme = json.dumps(results)
+    producer.produce(topic, sendme.encode())
+    ret = producer.flush()
+    return ret
 
 def SendTestAlert(results=None):
-        if results is None:
-            logger.fatal('Found no alert to send')
+    '''Send a test alert to test.gcn.nasa.gov
+
+    Parameters:
+    ----------
+    results (dict):
+        dictionary of results to send (formatted according to GCN schema)
+    '''
+    if results is None:
+        logger.fatal('Found no alert to send')
         
-        producer = Producer(client_id=prod_id,
-                            client_secret=prod_secret,
-                            domain='test.gcn.nasa.gov')
+    producer = Producer(client_id=prod_id,
+                        client_secret=prod_secret,
+                        domain='test.gcn.nasa.gov')
         
-        topic = 'gcn.notices.icecube.test.lvk_nu_track_search'
-        logger.info('sending to {} on test.gcn.nasa.gov'.format(topic))
+    topic = 'gcn.notices.icecube.test.lvk_nu_track_search'
+    logger.info('sending to {} on test.gcn.nasa.gov'.format(topic))
         
-        sendme = json.dumps(results)
-        producer.produce(topic, sendme.encode())
-        ret = producer.flush()
-        return ret
+    sendme = json.dumps(results)
+    producer.produce(topic, sendme.encode())
+    ret = producer.flush()
+    return ret
 
 def format_ontime_events_uml(events, event_mjd):
+    '''Format ontime events from UML results into ontime events dictionary
+    
+    Parameters:
+    -----------
+    events (dict):
+        Event parameters from UML results files
+    
+    Returns:
+    ---------
+    dict: event parameters with keys used in GCN Notices
+    '''
     ontime_events={}
     for event in events:
         unique_id = '{}_{}'.format(int(event['run']), int(event['event']))
@@ -100,6 +126,17 @@ def format_ontime_events_uml(events, event_mjd):
     return ontime_events
 
 def format_ontime_events_llama(events):
+    '''Format ontime events from LLAMA results into ontime events dictionary
+    
+    Parameters:
+    -----------
+    events (dict):
+        Event parameters from LLAMA results files
+    
+    Returns:
+    ---------
+    dict: event parameters with keys used in GCN Notices
+    '''
     ontime_events={}
     for event in events:
         unique_id = '{}_{}'.format(int(event['i3run']), int(event['i3event']))
@@ -121,6 +158,20 @@ def format_ontime_events_llama(events):
     return ontime_events
 
 def combine_events(uml_ontime, llama_ontime):
+    '''Method to return event parameters for both analyses
+    In the case both return coincident events, we need to combine their results.
+
+    Parameters:
+    -----------
+    uml_ontime (dict):
+        coincident event parameters for the UML search
+    llama_ontime (dict):
+        coincident event parameters for the LLAMA search
+
+    Returns:
+    --------
+    dict: results for both analyses
+    '''
     #in the case both return coincident events, want to combine their results
     event_ids_all = np.unique(list(uml_ontime.keys())+list(llama_ontime.keys()))
     coinc_events = []
@@ -151,7 +202,60 @@ def combine_events(uml_ontime, llama_ontime):
 
     return coinc_events
 
+def data_quality_check(event_mjd):
+    '''Function to determine if all runs in the analysis time window 
+    are good data runs (not LID or Test/Commissioning data).
+    
+    Parameters:
+    -----------
+    event_mjd (float)
+        MJD of the merger
+    
+    Returns:
+    ----------
+    bool: True if all runs are good, False if any are bad/undetermined
+    '''
+
+    data_window = (
+        Time(event_mjd - 500./86400., format='mjd'),
+        Time(event_mjd + 500./86400., format='mjd')
+    )
+    
+    run_table = query_db_runs(data_window)
+    
+    good_runs = []
+    for run in run_table:
+        # check for both start and stop of analysis window, to catch the case where 
+        # one analysis spans multiple runs
+        start_in_run = (Time(run['start'], format='iso') < data_window[0]) and (Time(run['stop'], format='iso') > data_window[0])
+        stop_in_run = (Time(run['start'], format='iso') < data_window[1]) and (Time(run['stop'], format='iso') > data_window[1])
+        if start_in_run or stop_in_run:
+            good_runs.append((run['lightmode'] != 'dark') or (run['run_mode'] !='PhysicsTrig') or (run['filter_mode']!='PhysicsFiltering'))
+    
+    if not good_runs:
+        # list is empty. For some reason, we got no runs in the query
+        logger.warning('Unable to determine run goodness!')
+        return False
+    if np.all(good_runs):
+        return True
+    else:
+        return False
+
 def parse_notice(params, wait_for_llama=False, heartbeat=False):
+    '''Main method for parsing parameters recieved in LVK GCN Notice
+    formatting results from UML and LLAMA searches into an IceCube followup notice
+    and sending them to GCN.
+
+    Parameters:
+    -----------
+    params (dict):
+        Parameters parsed from JSON formatted LVK notices
+    wait_for_llama (bool, default False):
+        Also look for LLAMA results
+    heartbeat (bool, default False):
+        run this script in heartbeat mode, on MDC events from LVK
+    '''
+
     logger = logging.getLogger()
     fra_bot = slackbot('fra-shifting')
 
@@ -232,6 +336,16 @@ def parse_notice(params, wait_for_llama=False, heartbeat=False):
         time.sleep((needed_delay - current_delay)*86400.)
         current_mjd = Time(datetime.utcnow(), scale='utc').mjd
         current_delay = current_mjd - event_mjd
+
+    # analysis window is complete. Check for data quality
+    good_runs = data_quality_check(event_mjd)
+    if not good_runs:
+        eventtype = 'SIGNIFICANT' if params['event']['significant'] else 'low-significance'
+        if params['role'] == 'observation' and not heartbeat:
+            # warn us if the data is not good
+            logger.warning(f'NotOK data found for {eventtype} event. Not sending a GCN!')
+            #fra_bot.post_short_msg(f'Combine_results_kafka: NotOK data found for {eventtype} event. Not sending the GCN!')
+            return
 
     # start checking for results
     results_done = False

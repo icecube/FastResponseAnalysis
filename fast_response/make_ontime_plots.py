@@ -249,7 +249,7 @@ def make_rate_plots(time_window, run_table, query_events, dirname, season='neutr
         plt.grid(b = True, axis = 'y', alpha = 0.3)
         plt.savefig('{}/{}_plot.png'.format(dirname, rate))
 
-def query_db_runs(self, time_window):
+def query_db_runs(time_window):
     """ Queries IceCube Live for the ontime window, 
     plus 8 hours on either side (or as much as possible, if in realtime)
 
