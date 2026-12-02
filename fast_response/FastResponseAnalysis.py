@@ -1376,7 +1376,7 @@ class PriorFollowup(FastResponseAnalysis):
         plotting_location=None,
         custom_events=None,
         use_flux=False,
-        scan_nsigma=5
+        scan_nsigma=None
     ):
         r"""
         Creates a posterior map for a prior skymap analysis. This is a bayesian posterior 
@@ -1636,7 +1636,7 @@ class PriorFollowup(FastResponseAnalysis):
         t3 = time.time()
 
         self.PosteriorSkymap = outputProbHPMap
-        #self._make_posterior_fits()
+        self._make_posterior_fits()
         print("finished posterior saving, took {} s".format(t3 - t1))
 
     def upper_limit(self):

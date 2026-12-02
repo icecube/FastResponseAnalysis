@@ -61,8 +61,44 @@ class PosteriorReportGenerator(ReportGenerator):
 
         self.run_table = self.query_db_runs(self.time_window)
         now = datetime.datetime.utcnow()
+        self.ontime = {}
+        self.ontime['type'] = 'database'
+        self.ontime['stream'] = self.stream
+        self.ontime['runkey'] = 'run_id'
+        self.ontime['time_start'] = Time(
+            self.run_table[0]['start'],
+            format='iso',
+            scale='utc',
+            precision=0).iso
+        self.ontime['time_stop'] =Time(
+            self.run_table[-1]['stop'],
+            format='iso',
+            scale='utc',
+            precision=0).iso
+        self.ontime['time_query']=now.strftime('%Y-%m-%d %H:%M:%S')
+
+        self.query_events=icecube.realtime_tools.live.get_events(
+            self.ontime['stream'],
+            self.ontime['time_start'],
+            self.ontime['time_stop'])
+
+        self.widewindow = self.ontime_table(self.query_events)
+        try:
+            self.widewindow['t']=Time(
+                list(self.widewindow['eventtime']),
+                scale='utc',
+                format='iso')
+            for run in self.run_table:
+                run['gfu_counts'] = (self.widewindow['run_id']==run['run_number']).sum()
+        except:
+            print("Old years of data have different database keys")
+            for run in self.run_table:
+                run['gfu_counts'] = 0. 
+
+        s = self.source
+
         dataset = Datasets[self.analysis._dataset]
-        # Make rate plots and put them in analysis directory
+       
 
         with open(report_fname, 'wt') as f:
 
@@ -93,7 +129,85 @@ class PosteriorReportGenerator(ReportGenerator):
                         "}\n"
                     )
     
+        
+            if self.source_type == "PS":
+                location_string = f'{np.rad2deg(self.analysis.ra):.2f}, {np.rad2deg(self.analysis.dec):+.2f}'
+                location_entry = "Source location (deg.)"
+            else:
+                location_string = f'{self.analysis.skymap_path}'
+                location_entry = "Skymap path"
+            
+            self.write_table(
+                f,"sourcetable", [],[
+                    ("Source Name", self.analysis.name.replace('_', '\_')),
+                    (location_entry, location_string.replace('_', '\_')),
+                    ("Trigger Time", "{} (MJD={:12.6f})".format(
+                        s["trigger_iso"], s["trigger_mjd"])),
+                    ("Start Time", "{} (Trigger{:+1.1f}s)".format(
+                        s["start_iso"], (self.time_window[0].mjd-s['trigger_mjd'])*86400.)),
+                    ("Stop Time", "{} (Trigger{:+1.1f}s)".format(
+                        s["stop_iso"], (self.time_window[1].mjd-s['trigger_mjd'])*86400.)),
+                    ("Time Window",r"{:1.1f}s".format(s["realtime"])),
+                ]
+            )
 
+            self.write_table(f,"skylabtable",[],[
+                ("Skylab Version", skylab.__version__),
+                ("IceTray Path", str(icetray.__path__).replace('_', '\_')),
+                ("Created by", expanduser('~')[6:]),
+                ("Dataset Used", str(dataset.subdir).replace('_',' ')),
+                ("Dataset details", str(dataset.name)[:80]),
+                ("", str(dataset.name)[80:])
+            ])
+
+            r1=[]
+            r2=[]
+            livetime = 0
+            goodLivetime = 0
+            runStatusColors = {"OK":"black", "NotOK": "red"}
+            for run in self.run_table:
+                r1.append((
+                    f'\\textcolor{{{runStatusColors[run["OK"]]}}}{{{run["run_number"]}}}',
+                    f'\\textcolor{{{runStatusColors[run["OK"]]}}}{{{run["start"].split(".")[0]}}}',
+                    f'\\textcolor{{{runStatusColors[run["OK"]]}}}{{{run["stop"]}}}',
+                    f'\\textcolor{{{runStatusColors[run["OK"]]}}}{{{run["duration"]}}}',
+                    f'\\textcolor{{{runStatusColors[run["OK"]]}}}{{{run["OK"]}}}',
+                    f'\\textcolor{{{runStatusColors[run["OK"]]}}}{{{"{:1.1f}s".format(run["livetime"])}}}',
+                ))
+
+                livetime += run['livetime']
+                if run["OK"] == "OK": goodLivetime += run['livetime']
+            
+            self.write_table(
+                f,
+                "runtimetable",
+                ["Run","Start Time","Stop Time","Duration","OK","Livetime"],
+                r1
+            )
+            if 'status' in self.run_table[0]:
+                for run in self.run_table:
+                    r2.append((
+                        f'\\textcolor{{{runStatusColors[run["OK"]]}}}{{{run["run_number"]}}}',
+                        f'\\textcolor{{{runStatusColors[run["OK"]]}}}{{{run["status"]}}}',
+                        f'\\textcolor{{{runStatusColors[run["OK"]]}}}{{{run["lightmode"]}}}',
+                        f'\\textcolor{{{runStatusColors[run["OK"]]}}}{{{run["filter_mode"]}}}',
+                        f'\\textcolor{{{runStatusColors[run["OK"]]}}}{{{run["run_mode"]}}}',
+                        f'\\textcolor{{{runStatusColors[run["OK"]]}}}{{{run["OK"]}}}',
+                        f'\\textcolor{{{runStatusColors[run["OK"]]}}}{{{run["gfu_counts"]}}}',
+                                ))
+                self.write_table(
+                    f,
+                    "runstatustable",
+                    ["Run","Status","Light","Filter Mode","Run Mode","OK","GFU" ],
+                    r2
+                )
+            else:
+                self.write_table(f,"runstatustable",[],[])
+
+            f.write(r"\newcommand{\livetime}{"+'{:0,.1f}'.format(livetime)+"}\n" + 
+                    r"\newcommand{\goodLivetime}{"+'{:0,.1f}'.format(goodLivetime)+"}\n")
+
+            
     def make_pdf(self):
         """Makes the PDF compiled version of the LaTeX report
         using pdflatex, and saves to the analysis folder
