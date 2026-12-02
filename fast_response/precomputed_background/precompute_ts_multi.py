@@ -18,7 +18,7 @@ from scipy import sparse
 from fast_response.MultiExternalFollowup import MultiFollowup, GFUFollowup, GrecoFollowup, DNNFollowup, DNNOnlineFollowup, DNNIceManFollowup
 
 parser = argparse.ArgumentParser(description='Precompute MultiAlertFollowup BG trials')
-parser.add_argument('--deltaT', type=float, default=1000.,
+parser.add_argument('--tw', type=float, default=1000.,
                     help='Time Window [seconds]')
 parser.add_argument('--ntrials', type=int, default = 1000,
                         help='Trials')
@@ -62,7 +62,7 @@ def main(args):
 
     # use the signal window to select events, as in a real analysis
     time = Time(args.time, format="isot")
-    delta_t = TimeDelta(args.deltaT, format="sec")
+    delta_t = TimeDelta(args.tw, format="sec")
     start_time = time - delta_t / 2
     stop_time = time + delta_t / 2
     start_iso, stop_iso = start_time.iso, stop_time.iso
@@ -119,7 +119,7 @@ def main(args):
 
     rates_str = '_'.join([f'{_rate:.2f}' for _rate in args.bkg])
     outfilename = '_'.join([
-        f'precomputed_trials_delta_t_{args.deltaT:.2e}',
+        f'precomputed_trials_delta_t_{args.tw:.2e}',
         f'nside_{args.nside}',
         f'index_{f._index}',
         f'{rates_str}_mHz',
