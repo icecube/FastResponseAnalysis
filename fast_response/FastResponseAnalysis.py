@@ -7,7 +7,7 @@ r''' General Fast Response Analysis Class.
 from abc import abstractmethod
 import os, sys, time, subprocess
 import pickle, dateutil.parser, logging, warnings
-from pathlib import Path
+import glob
 
 import h5py
 import healpy                 as hp
@@ -1120,7 +1120,7 @@ class PriorFollowup(FastResponseAnalysis):
             index = self._index,
             lookup = f"{rate:.2f}_mHz" if month is None else f"{month:02d}",
         )
-        bg_files = list(map(str, Path(self._bg_dir).glob(filename)))
+        bg_files = glob.glob(os.path.join(self._bg_dir, filename))
         if not bg_files:
             raise FileNotFoundError(f"Did not find precomputed bg {filename} in {self._bg_dir}")
         
