@@ -1046,13 +1046,16 @@ class PriorFollowup(FastResponseAnalysis):
         Returns
         --------
         ntrials: int
-            number of trials to run (default 1000)
+            Minimum number of trials to return (default 1000)
         """ 
         # If they are already loaded, no need to run new ones; maybe being called from calc_pvalue
-        if self.tsd is not None:
-            if self.tsd.size >= ntrials:
-                return self.tsd[:ntrials]
+        if self.tsd is not None and self.tsd.size >= ntrials:
+            if self.tsd.size > ntrials:
+                logger.warning(f"Requested {ntrials} trials but we already loaded more ({self.tsd.size}), returning all.")
+            return self.tsd
+        
         # Else assume we're calling this method because we WANT to run new ones.
+        # Not concatenating with self.tsd because there's no control for RNG seed => possible duplicates.
         tsd = []
         spatial_prior = SpatialPrior(self.skymap, containment = self._containment, allow_neg=self._allow_neg)
 
