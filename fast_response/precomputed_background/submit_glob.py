@@ -55,9 +55,9 @@ job = pycondor.Job(
 
 if args.tw > 1000000.:
     #save in sets, so that these are loadable
-    job.add_arg('--deltaT {} --dir {} --nside {} --type {} --mult'.format(args.tw, args.dir, args.nside, args.type))
+    job.add_arg('--tw {} --dir {} --nside {} --type {} --mult'.format(args.tw, args.dir, args.nside, args.type))
 else:
-    job.add_arg('--deltaT {} --dir {} --nside {} --type {}'.format(args.tw, args.dir, args.nside, args.type))
+    job.add_arg('--tw {} --dir {} --nside {} --type {}'.format(args.tw, args.dir, args.nside, args.type))
 
 job.build_submit()
 

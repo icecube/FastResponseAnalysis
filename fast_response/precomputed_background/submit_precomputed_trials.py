@@ -12,7 +12,7 @@ if default_outdir is None: default_outdir='./'
 parser = argparse.ArgumentParser(
     description='Submit script')
 parser.add_argument(
-    '--deltaT', type=float, default=1000., #[-0.1, +14]day: 1218240, +/-1day: 172800
+    '--tw', type=float, default=1000., #[-0.1, +14]day: 1218240, +/-1day: 172800
     help='time window to use (in sec)')
 parser.add_argument(
     '--ntrials', type=int, default=30000,
@@ -40,11 +40,11 @@ fra_dir = os.path.dirname(fast_response.__file__)
 if args.type=='alert':
     script = os.path.join(fra_dir, 'precomputed_background/precompute_ts.py')
     name = 'alert_precomp_trials'
-    deltaT = args.deltaT
+    deltaT = args.tw
 elif args.type=='gw':
     script = os.path.join(fra_dir, 'precomputed_background/precompute_ts_gw.py')
     name = 'gw_precomp_trials'
-    deltaT = int(args.deltaT)
+    deltaT = int(args.tw)
 else:
     print('--type must be alert or gw. Check options and try again')
     sys.exit()
@@ -92,7 +92,7 @@ for bg_rate in [6.0, 6.2, 6.4, 6.6, 6.8, 7.0, 7.2, 7.4]:
             already_run = glob.glob(os.path.join(args.outdir, filename))
             if len(already_run) != 0: continue
             
-        job.add_arg('--deltaT {} --ntrials {} --seed {} --bkg {} --outdir {}'.format(
+        job.add_arg('--tw {} --ntrials {} --seed {} --bkg {} --outdir {}'.format(
             deltaT, args.n_per_batch, seed, bg_rate, args.outdir))
 
 dagman = pycondor.Dagman(

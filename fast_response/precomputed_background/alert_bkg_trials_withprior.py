@@ -15,7 +15,7 @@ import pickle
 from fast_response.AlertFollowup import AlertFollowup
 
 parser = argparse.ArgumentParser(description='Fast Response Analysis')
-parser.add_argument('--deltaT', type=float, default=None,
+parser.add_argument('--tw', type=float, default=None,
                     help='Time Window in seconds')
 parser.add_argument('--ntrials', type=int, default = 10000,
                         help='Trials')
@@ -40,15 +40,15 @@ if not os.path.exists(outdir+'/trials/'):
     os.mkdir(outdir+'/trials/')
 outdir=outdir+'/trials/'
 
-start_mjd = args.alert_mjd - (args.deltaT / 86400. /2.)
-stop_mjd = start_mjd + (args.deltaT / 86400.)
+start_mjd = args.alert_mjd - (args.tw / 86400. /2.)
+stop_mjd = start_mjd + (args.tw / 86400.)
 start_iso = Time(start_mjd, format='mjd').iso
 stop_iso = Time(stop_mjd, format='mjd').iso
-deltaT = args.deltaT / 86400.
+deltaT = args.tw / 86400.
 
 f = AlertFollowup('Precompute_trials_test', args.skymap,
                 start_iso, stop_iso, save=False)  
-# f.llh.nbackground=args.bkg*args.deltaT/1000.
+# f.llh.nbackground=args.bkg*args.tw/1000.
 inj = f.initialize_injector() #just put this here to initialize f.spatial_prior
 # print(f.llh.nbackground)
 
@@ -84,7 +84,7 @@ for jj in range(ntrials):
 
 print("DONE")
 
-outfilename = outdir+'seed_delta_t_{:.1e}_{}.npz'.format(args.deltaT, seed_counter)
+outfilename = outdir+'seed_delta_t_{:.1e}_{}.npz'.format(args.tw, seed_counter)
 results={
     'TS_List':TS_list,
     'ns_fit':ns,
