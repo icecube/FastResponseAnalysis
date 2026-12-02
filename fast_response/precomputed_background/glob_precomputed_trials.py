@@ -10,7 +10,7 @@ import argparse
 import os
 
 parser = argparse.ArgumentParser(description='Glob precomp trials')
-parser.add_argument('--deltaT', type=float, default=None,
+parser.add_argument('--tw', type=float, default=None,
                     help='Time Window in seconds')
 parser.add_argument('--dir',type=str, default='./',
                     help='directory for where trials are, will save npz to dir+/glob_trials/')
@@ -77,7 +77,7 @@ def glob_allsky_scans(delta_t, rate, dir, low_stats=False, typ='alert', save_set
 for rate in [6.0, 6.8, 7.0, 7.2, 7.4]: # [6.2, 6.4, 6.6, 6.8, 7.0, 7.2, 7.4]:
     for low_stats in [True]:# [True, False]:
         print("Rate: {} mHz, low stats: {}".format(rate, low_stats))
-        maps = glob_allsky_scans(args.deltaT, rate, args.dir, typ=args.type, low_stats=low_stats, 
+        maps = glob_allsky_scans(args.tw, rate, args.dir, typ=args.type, low_stats=low_stats, 
                                  save_sets=args.mult)
         del maps
         print ('done')

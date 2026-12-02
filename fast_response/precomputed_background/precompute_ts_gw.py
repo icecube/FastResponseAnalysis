@@ -32,7 +32,7 @@ p.add_argument("--seed", default=0, type=int,
                 help="Process ID to save unique numpy array after running (Default=0)")
 p.add_argument("--bkg", default=6.4, type=float,
                 help="Expected background rate in ontime window (default=6.4)")
-p.add_argument("--deltaT", default = 1000, type=int,
+p.add_argument("--tw", default = 1000, type=int,
                help = "Time window to use, as an int! in sec (default 1000)")
 p.add_argument("--outdir", default = None, type=str,
                help = "output directory")
@@ -89,10 +89,10 @@ if not os.path.exists(outdir+'/trials/'):
 outdir=outdir+'/trials/'
 
 gw_time = Time(60000., format='mjd') #2023-02-25
-delta_t = float(args.deltaT)
+delta_t = float(args.tw)
 delta_t_days = delta_t/86400.
 
-if args.deltaT==1000:
+if args.tw==1000:
     start_mjd = gw_time - (delta_t / 86400. / 2.)
     stop_mjd = gw_time + (delta_t / 86400. / 2.)
 
@@ -110,7 +110,7 @@ f._allow_neg = False
 
 f.llh = config_llh(f)
 
-f.llh.nbackground=args.bkg*args.deltaT/1000.
+f.llh.nbackground=args.bkg*args.tw/1000.
 print('nside = {}'.format(f.nside))
 
 ntrials = args.ntrials
@@ -142,7 +142,7 @@ for jj in range(ntrials):
 print("DONE")
 hp_sparse = maps.tocsr()
 
-outfilename = outdir+'gw_{:.1f}_mHz_delta_t_{:.1e}_seed_{}.npz'.format(args.bkg, args.deltaT, args.seed)
+outfilename = outdir+'gw_{:.1f}_mHz_delta_t_{:.1e}_seed_{}.npz'.format(args.bkg, args.tw, args.seed)
 
 sparse.save_npz(outfilename, hp_sparse)
 print("Saved to {}".format(outfilename))
