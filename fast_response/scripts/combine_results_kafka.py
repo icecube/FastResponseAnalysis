@@ -320,7 +320,7 @@ def parse_notice(params, wait_for_llama=False, heartbeat=False):
     collected_results['ref_ID'] = event_name_params[0]
     collected_results['reference'] = {
             "gcn.notices.LVK.alert": name,
-            "skymap_filename": params["urls"]["skymap"], #params['event']['skymap_filename'],
+            "skymap_filename": params["urls"]["skymap"], 
             }
     collected_results['datasample'] = "HE Tracks"
 
@@ -344,7 +344,7 @@ def parse_notice(params, wait_for_llama=False, heartbeat=False):
         if params['role'] == 'observation' and not heartbeat:
             # warn us if the data is not good
             logger.warning(f'NotOK data found for {eventtype} event. Not sending a GCN!')
-            #fra_bot.post_short_msg(f'Combine_results_kafka: NotOK data found for {eventtype} event. Not sending the GCN!')
+            fra_bot.post_short_msg(f'Combine_results_kafka: NotOK data found for {eventtype} event, {event_name_params[0]}. Not sending the GCN!')
             return
 
     # start checking for results

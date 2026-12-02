@@ -142,8 +142,6 @@ def process_gcn(params, mock=False):
         current_mjd = Time(datetime.utcnow(), scale='utc').mjd
         current_delay = current_mjd - event_mjd
 
-    #skymap_base = 'https://gracedb.ligo.org/api/superevents/{}/files/'.format(params['superevent_id'])
-    #skymap = skymap_base + params['event']['skymap_filename']
     skymap = params["urls"]["skymap"]
 
     # Multiorder Coverage (MOC) map links are distributed over the GCNs. 
