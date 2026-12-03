@@ -1121,7 +1121,7 @@ class PriorFollowup(FastResponseAnalysis):
         
         # Assemble variables for the background file
         filename = self._bg_format.format(
-            delta_t = self.duration * 86400.,
+            delta_t = self.duration * self._sec_per_day,
             nside = self.nside,
             index = self._index,
             lookup = f"{rate:.2f}_mHz" if month is None else f"{month:02d}",
@@ -1323,7 +1323,7 @@ class PriorFollowup(FastResponseAnalysis):
         return np.asarray(ipix,dtype=int)
 
     def load_ps_sensitivities(self):
-        sens_pickle = f'{self._sens_dir}/ps_sensitivities_deltaT_{self.duration*86400.:.2e}s.pkl'
+        sens_pickle = f'{self._sens_dir}/ps_sensitivities_deltaT_{self.duration*self._sec_per_day:.2e}s.pkl'
         from os.path import isfile
         if isfile(sens_pickle):
             with open(sens_pickle, 'rb') as f:
@@ -1332,7 +1332,7 @@ class PriorFollowup(FastResponseAnalysis):
                 sens=saved_sens['sens_flux']
             return dec_range, sens
         
-        sens_npy = f"{self._sens_dir}/deltaT_{self.duration*86400:.2e}_index_{self.index:.1f}.npy"
+        sens_npy = f"{self._sens_dir}/deltaT_{self.duration*self._sec_per_day:.2e}_index_{self.index:.1f}.npy"
         if isfile(sens_npy):
             saved_sens = np.load(sens_npy)
             return saved_sens['dec'], saved_sens['flux'] 
