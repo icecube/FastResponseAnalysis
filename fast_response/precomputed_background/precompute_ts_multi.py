@@ -90,7 +90,7 @@ def main(args):
     else:
         # other direction, set from samples [mHz]
         # which set nbackground = bkg_rate * on_livetime
-        args.bkg = [1000 * _llh.nbackground / (_llh.on_livetime * 86400)
+        args.bkg = [f._Hz_to_mHz * _llh.nbackground / (_llh.on_livetime * f._sec_per_day)
                     for enum, _llh in f.llh._samples.items()]
         # => will be used to label files
 
