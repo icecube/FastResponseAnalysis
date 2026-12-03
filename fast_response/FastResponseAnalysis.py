@@ -61,6 +61,8 @@ class FastResponseAnalysis:
     _Hz_to_mHz = 1000. # conversion between mHz and Hz
     _sec_per_day = 86400. # number of seconds in a day
     _Hz_to_mHz = 1000. # conversion between mHz and Hz
+    _sec_per_day = 86400. # number of seconds in a day
+    _Hz_to_mHz = 1000. # conversion between mHz and Hz
     _llh_seed = 1
     _season_names = None
     _nb_days = 10. # BG window around analysis window used to estimate BG rate.
@@ -1686,7 +1688,7 @@ class PointSourceFollowup(FastResponseAnalysis):
         self.upperlimit = self.inj.mu2flux(fits[best_fit_ind]['sens'])
         self.upperlimit_ninj = fits[best_fit_ind]['sens']
         # E^2 dN/dE at self.inj.E0
-        upperlimit_e2dnde = self.upperlimit * self.duration * 86400. * self.inj.E0**2
+        upperlimit_e2dnde = self.upperlimit * self.duration * self._sec_per_day * self.inj.E0**2
 
         fig, ax = plt.subplots()
         for fit_dict in fits:
