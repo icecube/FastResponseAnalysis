@@ -59,10 +59,6 @@ class FastResponseAnalysis:
     _angScale = 2.145966 # converting sigma to 90% circular error
     _sec_per_day = 86400. # number of seconds in a day
     _Hz_to_mHz = 1000. # conversion between mHz and Hz
-    _sec_per_day = 86400. # number of seconds in a day
-    _Hz_to_mHz = 1000. # conversion between mHz and Hz
-    _sec_per_day = 86400. # number of seconds in a day
-    _Hz_to_mHz = 1000. # conversion between mHz and Hz
     _llh_seed = 1
     _season_names = None
     _nb_days = 10. # BG window around analysis window used to estimate BG rate.
