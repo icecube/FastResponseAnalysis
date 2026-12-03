@@ -919,6 +919,7 @@ class FastResponseAnalysis:
         except:
             plt.title('Fast Response Skymap')
             plt.savefig(self.analysispath + '/' + self.analysisid + 'unblinded_skymap.png',bbox_inches='tight')
+        plt.close()
 
     def generate_report(self):
         r"""Generates report using class attributes
