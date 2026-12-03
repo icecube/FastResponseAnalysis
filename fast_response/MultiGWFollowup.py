@@ -40,7 +40,8 @@ class MultiGWFollowup(GWFollowupPlottingMixIn, MultiPriorFollowup):
         This works with a MultiPointSourceLLH.
         """
         if self.ts is None:
-            raise ValueError("Need to scan & unblind TS before finding events")
+            logger.warning("Need to scan & unblind TS before finding events, doing that now")
+            self.unblind_TS()
         exp_theta = 0.5*np.pi - self.llh_exp['dec']
         exp_phi   = self.llh_exp['ra']
         exp_pix   = hp.ang2pix(self.nside, exp_theta, exp_phi)
