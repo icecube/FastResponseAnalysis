@@ -1425,7 +1425,6 @@ class PointSourceFollowup(FastResponseAnalysis):
     Class for point-source or extended source followup
     i.e. there is a fixed location on the sky, not a healpy skymap
     """
-    logger.debug('PointSourceFollowup.__init__')
     
     _nside = 256
     def __init__(self, name, ra, dec, tstart, tstop, extension=None,
