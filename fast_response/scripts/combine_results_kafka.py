@@ -230,10 +230,15 @@ def data_quality_check(event_mjd):
 
         # check for both start and stop of analysis window, to catch the case where 
         # one analysis spans multiple runs
-        start_in_run = (Time(run['start'], format='iso') < data_window[0]) and (Time(run['stop'], format='iso') > data_window[0])
-        stop_in_run = (Time(run['start'], format='iso') < data_window[1]) and (Time(run['stop'], format='iso') > data_window[1])
+        start_in_run = (Time(run['start'], format='iso') < data_window[0]) and \
+                       (Time(run['stop'], format='iso') > data_window[0])
+        stop_in_run  = (Time(run['start'], format='iso') < data_window[1]) and \
+                       (Time(run['stop'], format='iso') > data_window[1])
         if start_in_run or stop_in_run:
-            good_runs.append((run['lightmode'] == 'dark') and (run['run_mode'] =='PhysicsTrig') and (run['filter_mode']=='PhysicsFiltering'))
+            good_runs.append((run['lightmode'] == 'dark') and \
+                             (run['run_mode'] =='PhysicsTrig') and \
+                             (run['filter_mode']=='PhysicsFiltering') and \
+                             (run['status'] != 'FAIL'))
 
     if not good_runs:
         # list is empty. For some reason, we got no runs in the query
@@ -266,7 +271,9 @@ def parse_notice(params, wait_for_llama=False, heartbeat=False):
     # Make sure that event parameters are included! else, post an error
     if  params['event'] is None:
         logger.warning('No event params found in notice!')
-        fra_bot.post_short_msg('Combine_results_kafka: error finding event params in notice for {}!'.format(params['superevent_id']))
+        fra_bot.post_short_msg(
+            'Combine_results_kafka: error finding event params in notice for {}!'.format(params['superevent_id'])
+        )
         return
 
     if 'search' in params['event']: # one more check to identify mocks or testing
@@ -347,7 +354,9 @@ def parse_notice(params, wait_for_llama=False, heartbeat=False):
         # warn us if the data is not good
         logger.warning(f'NotOK data found for {eventtype} event. Not sending a GCN!')
         if params['role'] == 'observation' and not heartbeat:
-            fra_bot.post_short_msg(f'Combine_results_kafka: NotOK data found for {eventtype} event, {event_name_params[0]}. Not sending the GCN!')
+            fra_bot.post_short_msg(
+                f'Combine_results_kafka: NotOK data found for {eventtype} event, {event_name_params[0]}. Not sending the GCN!'
+            )
         return
     else:
         logger.info('Data quality check passed (hooray!)')
