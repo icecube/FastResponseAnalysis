@@ -1705,7 +1705,7 @@ class PointSourceFollowup(FastResponseAnalysis):
                 ax.axvline(fit_dict['sens'], color = 'm', linewidth = 0.3, linestyle = '-.')
                 limit_annotation = r'Sens. = {:.2f} events'.format(fit_dict['sens']) + '\n'
                 limit_annotation +=  r' = {:.1e}'.format(upperlimit_e2dnde) + r' GeV cm$^{-2}$' + '\n'
-                if self.index != 2:
+                if round(self.index, 4) != 2.0:
                     # E^2 F not constant in energy, state pivot energy in label
                     limit_annotation += f'at {self.inj.E0:.0f} GeV'
                 ax.annotate(limit_annotation,
