@@ -429,7 +429,7 @@ def make_public_zoom_skymap(skymap, events, ra, dec, with_contour=True, name="te
         for i in range(1, len(theta)):
             hp.projplot(theta[i], phi[i], linewidth=2.0, c="k", label=None)
 
-    # plt.scatter(0,0, marker='*', c = 'k', s = 130, label = label_str)
+ 
     
     plot_color_bar(
         range=[0, 6],
