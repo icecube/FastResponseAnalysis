@@ -1100,7 +1100,7 @@ class PriorFollowup(FastResponseAnalysis):
         Parameters
         ----------
         ntrials : int, optional
-            Number of trials to return, by default return as many as available.
+            Minimum number of trials to return, by default return as many as available.
         rate : float, optional
             rate in mHz to look up
         month : int, optional
@@ -1150,10 +1150,8 @@ class PriorFollowup(FastResponseAnalysis):
         empty = np.array([_ts.size==0 for _ts in pre_ts_array])
         tsd[empty] = 0 # new convention: 0 for empty trial
         self.tsd = tsd
-        if ntrials is None:
+        if ntrials is None or ntrials <= self.tsd.size:
             return tsd
-        elif ntrials < self.tsd.size:
-            return tsd[:ntrials]
         else:
             raise ValueError(f"Could not load {ntrials} precomputed trials, only have {self.tsd.size}")
 

@@ -132,3 +132,25 @@ class DNNOnlineFollowup(MultiGWFollowup):
     _float_index = not _fix_index
     _index = 2.0
     _nside = 128
+
+    def load_background_trials(self, ntrials=None) -> np.ndarray:
+        """Produce background trials based on precomputed scans
+        (like PriorFollowup.load_background),
+        matching the current analysis' rounded background rate estimate
+        (rather than the calendar month).
+
+        Parameters
+        ----------
+        ntrials : int, optional
+            Minimum number of trials to return, by default return as many as available.
+
+        Returns
+        -------
+        tsd : np.ndarray
+            Background TS values
+        """
+        llh = self.llh._samples[0] # have 1 sample
+        # use the estimate provided by the temporal model
+        # from the background window(s): (temporal model has estimated it from +/- 60 days)
+        rate = round(self._Hz_to_mHz * llh.nbackground / (llh.on_livetime * self._sec_per_day), 2)
+        return super().load_background_trials(ntrials=ntrials, rate=rate)
