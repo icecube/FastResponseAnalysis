@@ -50,6 +50,11 @@ name = args.name
 name = name.replace('_', ' ')
 
 f = GWFollowup(name+" posterior", args.skymap, start, stop)
+#we want to fix the index for these
+f._fix_index = True
+f._float_index = False
+f.llh = f.initialize_llh(skipped=None, scramble=f.scramble)
+
 f.make_posterior_map(flux_to_test=[.25,.5,.75,1,1.25,1.5,1.75,2,2.25,2.5,2.75,3,3.25,3.5,3.75,4], 
                     plotting_location=f.analysispath + '/',
                     )
