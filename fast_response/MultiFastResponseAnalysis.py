@@ -418,10 +418,10 @@ class MultiPriorFollowup(PriorFollowup, MultiFastResponseAnalysis):
         plt.yscale('log')
         plt.xscale('log')
         plt.grid(which = 'major', alpha = 0.25)
-        plt.xlabel('Energy (GeV)', fontsize = 24)
+        plt.xlabel('Energy (GeV)', fontsize=9)
 
         plt.xlim(1e1, 1e8)
-        plt.legend(loc=4, fontsize=18)
+        plt.legend(loc=4, fontsize=9)
         plt.savefig(self.analysispath + '/central_90_dNdE.png',bbox_inches='tight')
 
         self.low5 = low5 # one entry per sample
@@ -554,10 +554,10 @@ class MultiPointSourceFollowup(PointSourceFollowup, MultiFastResponseAnalysis):
         plt.yscale('log')
         plt.xscale('log')
         plt.grid(which = 'major', alpha = 0.25)
-        plt.xlabel('Energy (GeV)', fontsize = 24)
+        plt.xlabel('Energy (GeV)', fontsize=18)
 
         plt.xlim(1e1, 1e8)
-        plt.legend(loc=4, fontsize=18)
+        plt.legend(loc=4, fontsize=9)
         plt.savefig(self.analysispath + '/central_90_dNdE.png',bbox_inches='tight')
 
         self.low5 = low5
