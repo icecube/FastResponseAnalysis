@@ -76,40 +76,6 @@ class MultiGWFollowup(GWFollowupPlottingMixIn, MultiPriorFollowup):
         self.coincident_events = [dict(zip(events.dtype.names, x)) for x  in events]
         self.save_items['coincident_events'] = self.coincident_events
 
-    def per_event_pvalue(self):
-        """
-        Calculate per-event p-values. There are a few cases here: 
-
-        - overall p < 1: 
-            Redoes the all-sky scan, using per_event_scan, with only that single event.
-            This is the same as asking the question: 
-            If that single event is the only one on the sky, with this given skymap,
-            what TS/p-value would we get for that event?
-
-        - p=1.0:
-            Does not get p-values for the events (all are set to None)
-
-        """
-        self.events_rec_array = rf.append_fields(
-            self.events_rec_array,
-            names=['pvalue'],
-            data=np.empty((1, self.events_rec_array['ra'].size)),
-            usemask=False
-        )
-
-        if self.tsd is None: # can not determine p-values
-            for i in range(self.events_rec_array.size):
-                self.events_rec_array['pvalue'][i] = None
-        elif self.events_rec_array.size > 0: # always scan, most general
-            for i in range(self.events_rec_array.size):
-                ts, p = self.per_event_scan(self.events_rec_array[i])
-                self.events_rec_array['pvalue'][i] = p
-        else:
-            pass # nothing to do
-        
-        self.coincident_events = [dict(zip(self.events_rec_array.dtype.names, x)) for x  in self.events_rec_array]
-        self.save_items['coincident_events'] = self.coincident_events
-
 
 class OnlyDNNOnlineFollowup(PriorFollowup):
     _base_dir = "/data/user/chraab/fast_response/multisample/extended_archival_floating"

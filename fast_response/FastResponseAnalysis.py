@@ -174,7 +174,7 @@ class FastResponseAnalysis:
         self.llh = self.initialize_llh(skipped=skipped, scramble=self.scramble)
         self.inj = None
         # not yet unblinded or loaded BG trials:
-        self.ts, self.tsd = None, None
+        self.ts, self.tsd, self.p = None, None, None
 
     @property
     def dataset(self):
