@@ -19,30 +19,22 @@ setuptools.setup(
     ],
     python_requires='>=3.1',
     install_requires=[
-#        'astropy==2.0.16',
+        # already from CVMFS:
         'astropy',
-        #'healpy==1.13.0',
-        'healpy', # already from CVMFS
+        'healpy', 
         'matplotlib',
-        #'matplotlib==2.2.5',
-#        'numpy==1.21.5',
+        'pandas',
         'numpy',
-        #'pandas==1.3.5',
-        #'pyfiglet==0.8.post1',
-        #'python-dateutil==2.8.1',
-        #'pyzmq==19.0.1',
-        #'scipy==1.2.3',
-        #'seaborn==0.9.1',
-        'seaborn',
-        #'zmq==0.0.0',
-        #'py27hash==1.0.2',
-        #'pygcn==1.1.2'
-        'pyfiglet', # for ASCII art
-        #'pyzmq',
-        'pygcn',
-        #'py27hash',
-        'python-dateutil',
-        'meander',
-        'wget', # for skymap downloads
+        'scipy',
+        # others:
+        'seaborn', # for color maps/palettes
+        'pyfiglet', # ASCII art
+        'gcn-kafka', # GCN-Kafka listeners
+        'lxml', # XML parsing
+        'slack-sdk', # for Slack posters
+        'wget', # skymap downloads
+        'python-dotenv', # to keep our secrets
+        'python-dateutil', # date parsing
+        'meander', # skymap contours
     ]
 )
