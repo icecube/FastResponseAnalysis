@@ -511,7 +511,7 @@ class ReportGenerator(object):
             self.dirname,
             season=self.stream)
 
-        with open(report_fname, 'wt') as f:
+        with open(report_fname, 'at') as f:
             if self.source["stop_mjd"] > 60276.86875:
                 muonfilter_str = "MuonFilter_23_plot.png"
                 l2filter_str="OnlineL2Filter_23_plot.png"
