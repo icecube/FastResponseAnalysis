@@ -1317,7 +1317,7 @@ class PriorFollowup(FastResponseAnalysis):
         name = "PriorSkymap"
         if not format:
             name += "Unformatted"
-        plt.savefig(os.path.join(plotting_location, f"{self.analysisid}_{name}.png"))
+        plt.savefig(os.path.join(plotting_location, f"{self.analysisid}_{name}.png"),bbox_inches="tight")
 
     def _make_posterior_fits(self):
         r"""
@@ -1543,7 +1543,7 @@ class PriorFollowup(FastResponseAnalysis):
         # Add Plotting
         if plotting_location is not None:
             print("Plotting Posterior Results")
-            fig, ax = plt.subplots(1, 1, figsize=(10, 10))
+            fig, ax = plt.subplots(1, 1, figsize=(10, 5.5))
             plt.sca(ax)
             reso = 0.1
             size_zoom_in_degs = 10
@@ -1562,7 +1562,7 @@ class PriorFollowup(FastResponseAnalysis):
             text_objs = ax.findobj(lambda artist: isinstance(artist, Text))
             for obj in text_objs:
                 obj.set_fontsize(30)
-            plt.savefig(os.path.join(plotting_location, f"{self.analysisid}_PosteriorMap.png"))
+            plt.savefig(os.path.join(plotting_location, f"{self.analysisid}_PosteriorMap.png"),bbox_inches="tight")
             plt.close()
 
             # plot zoomed
