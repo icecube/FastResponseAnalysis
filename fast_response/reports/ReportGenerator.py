@@ -390,7 +390,7 @@ class ReportGenerator(object):
             else:
                 obsdate = d1+' -- '+d2
 
-            for name, command in [('sourcename', self.analysis.name),
+            for name, command in [('sourcename', self.analysis.name).replace('_', '\_')),
                                   ('analysisid', self.analysisid),
                                   ('reportdate', datetime.date.today().strftime("%Y-%m-%d")),
                                   ('obsdate', obsdate)]:
@@ -491,8 +491,15 @@ class ReportGenerator(object):
                         ("Stop Time", self.ontime['time_stop']),
                     ]
                 )
-    def specific_report_generation(self):
-        """ This function generates information not included in the base report and should be changed for different reports
+    def analysis_report_generation(self):
+        """ This function generates information not included in the base report when generating
+        the full analysis report. 
+        
+        This includes: 
+        * Data quality and rate plots,
+        * TS and upper limit distributions,
+        * Coincident event tables
+        * Analysis result tables
         when they include different information
         """
 
@@ -593,7 +600,7 @@ class ReportGenerator(object):
         makes all tables for analysis parameters, runs, events, etc.
         """
         self.generate_base_report()
-        self.specific_report_generation()
+        self.analysis_report_generation()
 
     def make_pdf(self):
         """Makes the PDF compiled version of the LaTeX report
