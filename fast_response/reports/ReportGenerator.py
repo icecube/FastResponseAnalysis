@@ -600,7 +600,7 @@ class ReportGenerator(object):
         makes all tables for analysis parameters, runs, events, etc.
         """
         self.generate_base_report()
-        self.specific_report_generation()
+        self.analysis_report_generation()
 
     def make_pdf(self):
         """Makes the PDF compiled version of the LaTeX report
