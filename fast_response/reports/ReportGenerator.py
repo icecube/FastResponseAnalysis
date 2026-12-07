@@ -491,7 +491,7 @@ class ReportGenerator(object):
                         ("Stop Time", self.ontime['time_stop']),
                     ]
                 )
-    def specific_report_generation(self):
+    def analysis_report_generation(self):
         """ This function generates information not included in the base report and should be changed for different reports
         when they include different information
         """
