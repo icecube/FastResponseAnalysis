@@ -115,7 +115,7 @@ class PosteriorReportGenerator(ReportGenerator):
                                   ('reportdate', datetime.date.today().strftime("%Y-%m-%d")),
                                   ('obsdate', obsdate)]:
                 self.make_new_command(f, name, command)
-            for plot_name, plot_path in [
+            for plot_name, plot_path in self._figure_list:
                                          ('PriorSkymap', self.analysisid +"_PriorSkymap.png"),
                                          ('PosteriorSkymap', self.analysisid +"_PosteriorMap.png"),
                                          ('PosteriorSkymapZoom',self.analysisid +"_PosteriorMapZoomed.png"),
