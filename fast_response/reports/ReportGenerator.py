@@ -492,7 +492,14 @@ class ReportGenerator(object):
                     ]
                 )
     def analysis_report_generation(self):
-        """ This function generates information not included in the base report and should be changed for different reports
+        """ This function generates information not included in the base report when generating
+        the full analysis report. 
+        
+        This includes: 
+        * Data quality and rate plots,
+        * TS and upper limit distributions,
+        * Coincident event tables
+        * Analysis result tables
         when they include different information
         """
 
