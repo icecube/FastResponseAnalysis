@@ -909,7 +909,7 @@ class FastResponseAnalysis(object):
         Makes full report and outputs as pdf
         """
         report = FastResponsePosteriorReport(self)
-        report.generate_posterior_report()
+        report.generate_report()
         report.make_pdf()
 
 
