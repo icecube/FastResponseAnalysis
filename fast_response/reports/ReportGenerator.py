@@ -390,7 +390,7 @@ class ReportGenerator(object):
             else:
                 obsdate = d1+' -- '+d2
 
-            for name, command in [('sourcename', self.analysis.name),
+            for name, command in [('sourcename', self.analysis.name).replace('_', '\_')),
                                   ('analysisid', self.analysisid),
                                   ('reportdate', datetime.date.today().strftime("%Y-%m-%d")),
                                   ('obsdate', obsdate)]:
