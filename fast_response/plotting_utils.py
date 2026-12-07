@@ -398,7 +398,7 @@ def make_public_zoom_skymap(skymap, events, ra, dec, with_contour=True, name="te
     )
     plt.savefig(f"./{name}_skymap_zoom_public.png", bbox_inches="tight", dpi=300)
     plt.close()
-def _plot_zoom_skymap(skymap,
+def plot_posterior_zoom(skymap,
                     nPix_zoom,
                     reso,
                     ramax,
@@ -509,7 +509,7 @@ def _log_colorbar(prob_map):
         loc=[0.86, 0.2, 0.03, 0.6],
         ticks=[np.log10(vmax / 100), np.log10(vmax / 10), np.log10(vmax)],
     )
-def _plot_ns_profiles(finalProbs,val,nside):
+def plot_ns_profiles(finalProbs,val,nside):
     """Helper function for posterior
     
     Choose a bunch of points in (ra,dec) space and plots the ns profiles at those points. 
