@@ -164,7 +164,7 @@ def plot_labels(src_dec, src_ra, reso, nPix=200, label_scale=1):
         fontsize=fontsize,
     )
     plt.text(
-        -1 * np.radians(2.35 * reso * label_scale),
+        -1 * np.radians(2.38 * reso * label_scale),
         np.radians(0),
         r"declination",
         ha="center",
@@ -174,7 +174,7 @@ def plot_labels(src_dec, src_ra, reso, nPix=200, label_scale=1):
     )
     plt.text(
         np.radians(0),
-        np.radians(-2.05 * reso * label_scale),
+        np.radians(-2.08 * reso * label_scale),
         r"right ascension",
         ha="center",
         va="center",
@@ -565,3 +565,4 @@ def _plot_ns_profiles(finalProbs,val,nside):
     cbar.set_label("Pixel Probability", fontsize=30)
     plt.xlabel("ns", fontsize=30)
     plt.ylabel("probability", fontsize=30)
+    plt.tick_params(axis="both", labelsize=18)
