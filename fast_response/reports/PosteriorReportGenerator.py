@@ -51,12 +51,8 @@ class PosteriorReportGenerator(ReportGenerator):
     def generate_report(self):
         """ For a posterior reporter, generate_report and generate_posterior_report should be synonyms
         """
-        self.generate_posterior_report()
-    def generate_posterior_report(self):
-        """Generate the report! This class currently has no posterior-specific information generated other than the figure list
-        so we only need to generate the "base_report", which includes the figure list information.
-        """
         self.generate_base_report()
+
 
 
 class FastResponsePosteriorReport(PosteriorReportGenerator):
