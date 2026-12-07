@@ -1319,7 +1319,7 @@ class PriorFollowup(FastResponseAnalysis):
             name += "Unformatted"
         plt.savefig(os.path.join(plotting_location, f"{self.analysisid}_{name}.png"),bbox_inches="tight")
 
-    def _make_posterior_fits(self):
+    def make_posterior_fits(self):
         r"""
         Save the posterior skymap as a fits
         Internal function for make_posterior_skymap
@@ -1426,13 +1426,13 @@ class PriorFollowup(FastResponseAnalysis):
         test_flux = 1e-17
         if use_flux:
             mean_flux_arr = flux_to_test
-            nsPerFluxArr = [
+            ns_per_flux_arr = [
                 self.flux_to_ns_dec_dependent(test_flux, d) / test_flux for d in decs_list
             ]
         else:
             # work in uniform ns
             mean_flux_arr = flux_to_test
-            nsPerFluxArr = [1] * 12 * pow(nside, 2)
+            ns_per_flux_arr = [1] * 12 * pow(nside, 2)
 
         def _run_scan_posterior(fluxT):
             # Helper function to parallelize scans
@@ -1445,7 +1445,7 @@ class PriorFollowup(FastResponseAnalysis):
                 pixel_scan=[nside,scan_nsigma],
                 fixed=["nsignal"],
                 nsignal=np.array(
-                    [fluxT * conversion for conversion in nsPerFluxArr], dtype=float
+                    [fluxT * conversion for conversion in ns_per_flux_arr], dtype=float
                 ),
                 inject=custom_events,
             )
@@ -1497,7 +1497,7 @@ class PriorFollowup(FastResponseAnalysis):
         nss_groups = np.split(nss_s, split_idx)
         log_groups = np.split(logProbs_s, split_idx)
 
-        finalProbs = {}
+        final_probs = {}
         for pix_arr, ra_arr, dec_arr, ns_arr, prob_arr in zip(
             pix_groups, ras_groups, decs_groups, nss_groups, log_groups
         ):
@@ -1522,23 +1522,23 @@ class PriorFollowup(FastResponseAnalysis):
                 + np.log(delta_ns / 2.0)
             )
 
-            finalProbs[pix] = logsumexp(segments)
+            final_probs[pix] = logsumexp(segments)
 
         # Normalize
-        totalLog = logsumexp(list(finalProbs.values()))
-        finalProbs = {k: v - totalLog for k, v in finalProbs.items()}
+        total_log = logsumexp(list(final_probs.values()))
+        final_probs = {k: v - total_log for k, v in final_probs.items()}
         # Write to healpy
-        outputProbHPMap = np.zeros(12 * nside**2)
+        output_prob_hpmap = np.zeros(12 * nside**2)
 
-        for pix, v in finalProbs.items():
-            outputProbHPMap[pix] = np.exp(v)
-        outputProbHPMap = outputProbHPMap / np.sum(outputProbHPMap)
+        for pix, v in final_probs.items():
+            output_prob_hpmap[pix] = np.exp(v)
+        output_prob_hpmap = output_prob_hpmap / np.sum(output_prob_hpmap)
         t2 = time.time()
         print("Finished posterior calc, took {} s".format(t2 - t1))
 
         # set 0s to nan for plotting
-        outputProbHPMapPlotting = copy.deepcopy(outputProbHPMap)
-        outputProbHPMapPlotting[outputProbHPMapPlotting == 0] = np.nan
+        output_prob_hpmap_plotting = copy.deepcopy(output_prob_hpmap)
+        output_prob_hpmap_plotting[output_prob_hpmap_plotting == 0] = np.nan
 
         # Add Plotting
         if plotting_location is not None:
@@ -1550,7 +1550,7 @@ class PriorFollowup(FastResponseAnalysis):
             nPix_zoom = size_zoom_in_degs / reso * 60
 
             hp.visufunc.mollview(
-                map=outputProbHPMapPlotting,
+                map=output_prob_hpmap_plotting,
                 hold=True,
                 title="Posterior Skymap",
                 bgcolor="white",
@@ -1568,8 +1568,8 @@ class PriorFollowup(FastResponseAnalysis):
             # plot zoomed
             fig, ax = plt.subplots(1, 1, figsize=(10, 10))
             plt.sca(ax)
-            plotting_utils._plot_zoom_skymap(outputProbHPMapPlotting, nPix_zoom, reso, ramax, decmax, 
-                                            outputProbHPMapPlotting, outputProbHPMap,ang_scale=self._angScale)
+            plotting_utils.plot_posterior_zoom(output_prob_hpmap_plotting, nPix_zoom, reso, ramax, decmax, 
+                                            output_prob_hpmap_plotting, output_prob_hpmap,ang_scale=self._angScale)
             plt.savefig(os.path.join(plotting_location, f"{self.analysisid}_PosteriorMapZoomed.png"),
                     bbox_inches="tight",pad_inches=0.3)
             plt.close()
@@ -1594,8 +1594,8 @@ class PriorFollowup(FastResponseAnalysis):
             # plot zoomed with events
             fig, ax = plt.subplots(1, 1, figsize=(10, 10))
             plt.sca(ax)
-            plotting_utils._plot_zoom_skymap(outputProbHPMapPlotting, nPix_zoom, reso, ramax, decmax, 
-                            outputProbHPMapPlotting, outputProbHPMap,events=events,ang_scale=self._angScale
+            plotting_utils.plot_posterior_zoom(output_prob_hpmap_plotting, nPix_zoom, reso, ramax, decmax, 
+                            output_prob_hpmap_plotting, output_prob_hpmap,events=events,ang_scale=self._angScale
                         )
             plt.savefig(os.path.join(plotting_location, f"{self.analysisid}_PosteriorMapZoomedWithEvents.png"),
                         bbox_inches="tight",pad_inches=0.3)
@@ -1604,8 +1604,8 @@ class PriorFollowup(FastResponseAnalysis):
             
             fig, ax = plt.subplots(1, 1, figsize=(10, 10))
             plt.sca(ax)
-            plotting_utils._plot_zoom_skymap(np.log10(outputProbHPMapPlotting), nPix_zoom, reso, ramax, decmax, 
-                            outputProbHPMapPlotting, outputProbHPMap,events=events,log_scale=True,ang_scale=self._angScale
+            plotting_utils.plot_posterior_zoom(np.log10(output_prob_hpmap_plotting), nPix_zoom, reso, ramax, decmax, 
+                            output_prob_hpmap_plotting, output_prob_hpmap,events=events,log_scale=True,ang_scale=self._angScale
                         )
             plt.savefig(os.path.join(plotting_location, f"{self.analysisid}_PosteriorMapZoomedLog.png"),
                         bbox_inches="tight",pad_inches=0.3)
@@ -1618,8 +1618,8 @@ class PriorFollowup(FastResponseAnalysis):
 
             fig, ax = plt.subplots(1, 1, figsize=(10, 10))
             plt.sca(ax)
-            plotting_utils._plot_zoom_skymap(outputProbHPMapPlotting, nPix_zoom, reso, ramax, decmax, 
-                            outputProbHPMapPlotting, outputProbHPMap,events=events,ang_scale=self._angScale
+            plotting_utils.plot_posterior_zoom(output_prob_hpmap_plotting, nPix_zoom, reso, ramax, decmax, 
+                            output_prob_hpmap_plotting, output_prob_hpmap,events=events,ang_scale=self._angScale
                         )
             plt.savefig(os.path.join(plotting_location, f"{self.analysisid}_PosteriorMapZoomed1DegWithEvents.png"),
                         bbox_inches="tight",pad_inches=0.3)
@@ -1627,7 +1627,7 @@ class PriorFollowup(FastResponseAnalysis):
 
             # plot ns vs probability for some specific points
             fig, ax = plt.subplots(1, 1, figsize=(10, 10))
-            plotting_utils._plot_ns_profiles(finalProbs,val,nside)
+            plotting_utils.plot_ns_profiles(final_probs,val,nside)
             plt.savefig(os.path.join(plotting_location, f"{self.analysisid}_nsProfilePlot.png"))
             plt.close()
 
@@ -1635,8 +1635,8 @@ class PriorFollowup(FastResponseAnalysis):
         # return the version with zeros rather than nan
         t3 = time.time()
 
-        self.PosteriorSkymap = outputProbHPMap
-        self._make_posterior_fits()
+        self.PosteriorSkymap = output_prob_hpmap
+        self.make_posterior_fits()
         print("finished posterior saving, took {} s".format(t3 - t1))
 
     def upper_limit(self):
