@@ -236,7 +236,13 @@ class FastResponsePosteriorReport(PosteriorReportGenerator):
     """Generates a general FastResponse Report for a point source.
     Includes additional plots of the 1D LLH ns scan
     """
-    _figure_list = [('nsscan', 'llh_ns_scan.png')]
+    _figure_list = [
+            ('PriorSkymap', self.analysisid +"_PriorSkymap.png"),
+            ('PosteriorSkymap', self.analysisid +"_PosteriorMap.png"),
+            ('PosteriorSkymapZoom',self.analysisid +"_PosteriorMapZoomed.png"),
+            ('NsProfilePlot',self.analysisid +"_nsProfilePlot.png"),
+            ("PosteriorSkymapZoomWNeutrinos",self.analysisid +"_PosteriorMapZoomedLog.png")
+    ]
 
     def __init__(self, analysis):
         super().__init__(analysis)
