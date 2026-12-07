@@ -565,4 +565,4 @@ def _plot_ns_profiles(finalProbs,val,nside):
     cbar.set_label("Pixel Probability", fontsize=30)
     plt.xlabel("ns", fontsize=30)
     plt.ylabel("probability", fontsize=30)
-    plt.tick_params(axis="both", labelsize=18)
+    plt.tick_params(axis="both", labelsize=24)
