@@ -164,7 +164,7 @@ def plot_labels(src_dec, src_ra, reso, nPix=200, label_scale=1):
         fontsize=fontsize,
     )
     plt.text(
-        -1 * np.radians(2.38 * reso * label_scale),
+        -1 * np.radians(2.5 * reso * label_scale),
         np.radians(0),
         r"declination",
         ha="center",
@@ -174,7 +174,7 @@ def plot_labels(src_dec, src_ra, reso, nPix=200, label_scale=1):
     )
     plt.text(
         np.radians(0),
-        np.radians(-2.08 * reso * label_scale),
+        np.radians(-2.12 * reso * label_scale),
         r"right ascension",
         ha="center",
         va="center",
@@ -484,7 +484,7 @@ def _linear_colorbar(prob_map):
     plot_color_bar(
         range=[0, vmax],
         cmap="viridis",
-        col_label=r"Posterior PDF",
+        col_label=r"Posterior probability",
         offset=0,
         labels=[0, "{0:.1e}".format(vmax / 2), "{0:.2e}".format(vmax)],
         loc=[0.86, 0.2, 0.03, 0.6],
@@ -494,20 +494,24 @@ def _linear_colorbar(prob_map):
 
 def _log_colorbar(prob_map):
     log_max = np.nanmax(np.log10(prob_map))
+
     vmax = np.nanmax(prob_map)
     positive = prob_map[np.isfinite(prob_map) & (prob_map != 0)]
+    log_min = np.log10(positive.min())
+
     plot_color_bar(
         range=[np.log10(positive.min()), log_max],
         cmap="viridis",
         col_label=r"Posterior PDF",
         offset=0,
         labels=[
+            "{0:.1e}".format(10**(log_min)),
             "{0:.1e}".format(10 ** (log_max - 2)),
             "{0:.1e}".format(10 ** (log_max - 1)),
             "{0:.1e}".format(10 ** log_max),
         ],
         loc=[0.86, 0.2, 0.03, 0.6],
-        ticks=[np.log10(vmax / 100), np.log10(vmax / 10), np.log10(vmax)],
+        ticks=[log_min,np.log10(vmax / 100), np.log10(vmax / 10), np.log10(vmax)],
     )
 def plot_ns_profiles(finalProbs,val,nside):
     """Helper function for posterior
@@ -530,10 +534,10 @@ def plot_ns_profiles(finalProbs,val,nside):
             reverse=True,
         )
     )
-    counterJump = min(max(int(len(threshold_prob_for_plots) / 30), 5),25)
+    counter_jump = min(max(int(len(threshold_prob_for_plots) / 30), 5),25)
 
     psToPlot = []
-    for i in range(0, len(threshold_prob_for_plots), counterJump):
+    for i in range(0, len(threshold_prob_for_plots), counter_jump):
         p = threshold_prob_for_plots[i]
         psToPlot.append(p)
         if i > len(threshold_prob_for_plots):
@@ -562,7 +566,7 @@ def plot_ns_profiles(finalProbs,val,nside):
         plt.plot(nss_temp, p_temp, color=cmap.to_rgba(total_val))
     cmap.set_array([])
     cbar = plt.colorbar(cmap)
-    cbar.set_label("Pixel Probability", fontsize=30)
+    cbar.set_label("log Pixel Probability", fontsize=30)
     plt.xlabel("ns", fontsize=30)
     plt.ylabel("probability", fontsize=30)
     plt.tick_params(axis="both", labelsize=24)
