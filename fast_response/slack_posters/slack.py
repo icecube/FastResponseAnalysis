@@ -1,6 +1,8 @@
 r"""
 Updated slack poster class to use new slack apps
-Jessie Thwaites, March 2025
+
+Author: Jessie Thwaites, Alicia Mand
+Updated Date: December 2026
 """
 
 import os
