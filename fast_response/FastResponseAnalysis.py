@@ -702,7 +702,6 @@ class FastResponseAnalysis(object):
 
         plt.legend(loc=2, ncol=1, mode="expand", fontsize=18.5, framealpha=0.95)
         plotting_utils.plot_color_bar(
-            range=[0, 6],
             cmap=lscmap,
             col_label=r"IceCube Event Time",
             offset=-50,
