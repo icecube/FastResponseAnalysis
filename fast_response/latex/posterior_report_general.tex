@@ -14,7 +14,7 @@
 \newcommand{\plotpage}[3]{%
     {\Large\bfseries #1\par}
     \vspace{0.3cm}
-    \parbox{0.9\textwidth}{\centering #2}\par
+    \parbox{0.9\textwidth}{#2}\par
     \vspace{0.3cm}
     #3\par
 }
@@ -59,7 +59,7 @@ Total Good Livetime = \goodLivetime\,s
 \section{Prior Skymap}
 {
   \plotpage{Prior Zoomed}
-  {A zoomed-in plot around the maximum intensity point of the skymap. It is colored by total posterior with neutrinos shown in red and in green, a 90\% credible region is shown.}
+  {A zoomed-in plot around the maximum intensity point of the skymap. It is colored by prior probability and a 90\% contour is plotted in black}
   {\includegraphics[width=0.9\textwidth]{\PriorSkymap}}
 
   
@@ -68,28 +68,26 @@ Total Good Livetime = \goodLivetime\,s
 \section{Posterior Maps}
 
 {
-  \centering
   \plotpage{Posterior Skymap}
-  {The full-sky posterior skymap plot colored by probability}
+  {The full-sky posterior skymap plot colored by probability.}
   {\includegraphics[width=0.9\textwidth]{\PosteriorSkymap}}
   \newpage
   \plotpage{Zoomed Posterior Skymap}
-  {Zoom-in of the posterior skymap plot}
+  {Zoom-in of the posterior skymap plot. 90\% contour on the posterior in green}
   {\includegraphics[width=0.9\textwidth]{\PosteriorSkymapZoom}}
   \newpage
   \plotpage{Posterior Skymap With Neutrinos Overlaid}
-  {Posterior skymap plot zoomed in with overlaid neutrinos in red.}
+  {Posterior skymap plot zoomed in with overlaid neutrinos in red. 90\% contour on the posterior in green}
   {\includegraphics[width=0.9\textwidth]{\PosteriorSkymapZoomWNeutrinos}}
 }
 \clearpage
 \section{Profile Plots}
 {
-  \centering
   \plotpage{$N_s$ Profile Plot}
  { Here we choose some pixels and plot their posterior profile over ns as a function of $n_s$, colored by the
   total probability of each pixel in the posterior. Which pixels are shown is chosen by ordering in probability and
   choosing from different regions of probability in order to sample both pixels in the brightest region and 
-  dimmer regions. }
+  dimmer regions.The overall curve is normalized so this plot only shows shape in $n_s$ space. }
   {\includegraphics[width=0.9\textwidth]{\NsProfilePlot}}
 
   

@@ -664,3 +664,36 @@ class AlertReport(ReportGenerator):
         """
         base = os.path.dirname(fast_response.__file__)
         return os.path.join(base, 'latex/report_alert.tex')
+
+class PosteriorReportGenerator(ReportGenerator):
+    r"""
+    Generate a posterior report from a FastResponseAnalysis object
+    """
+
+    def __init__(self, analysis):
+        super().__init__(analysis)
+        self.report_fname = os.path.join(self.dirname, "r_posterior.tex") 
+        self._tex_outputname="_posterior_report.tex"
+        self._base_tex_location= 'latex/posterior_report_general.tex'
+
+    def generate_report(self):
+        """ For a posterior reporter, generate_report and generate_posterior_report should be synonyms
+        """
+        self.generate_base_report()
+
+
+
+class FastResponsePosteriorReport(PosteriorReportGenerator):
+    """Generates a general FastResponse Report for a point source.
+    Includes additional plots of the 1D LLH ns scan
+    """
+    def __init__(self, analysis):
+        super().__init__(analysis)
+        self._figure_list = [
+            ('PriorSkymap', self.analysisid +"_PriorSkymap.png"),
+            ('PosteriorSkymap', self.analysisid +"_PosteriorMap.png"),
+            ('PosteriorSkymapZoom',self.analysisid +"_PosteriorMapZoomed.png"),
+            ('NsProfilePlot',self.analysisid +"_nsProfilePlot.png"),
+            ("PosteriorSkymapZoomWNeutrinos",self.analysisid +"_PosteriorMapZoomedLog.png")
+    ]
+

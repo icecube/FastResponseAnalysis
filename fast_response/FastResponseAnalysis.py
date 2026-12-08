@@ -1290,6 +1290,7 @@ class PriorFollowup(FastResponseAnalysis):
             reso,
             nPix=nPix_zoom,
             label_scale=0.97,
+          
         )
 
         ax = plt.gca()
@@ -1303,10 +1304,12 @@ class PriorFollowup(FastResponseAnalysis):
             offset=-10,
             labels=[
                 0,
-                "{0:.1e}".format(np.nanmax(self.skymap) / 2),
+                "{0:.2e}".format(np.nanmax(self.skymap) / 2),
                 "{0:.2e}".format(np.nanmax(self.skymap)),
             ],
             loc=[0.86, 0.2, 0.03, 0.6],
+            ticks=[0, np.nanmax(self.skymap) / 2, np.nanmax(self.skymap)],
+
         )
 
         theta, phi = plotting_utils.plot_contours([0.9], self.skymap)
@@ -1548,6 +1551,9 @@ class PriorFollowup(FastResponseAnalysis):
             reso = 0.1
             size_zoom_in_degs = 10
             nPix_zoom = size_zoom_in_degs / reso * 60
+            vmin = np.nanmin(output_prob_hpmap_plotting)
+            vmax = np.nanmax(output_prob_hpmap_plotting)
+            vmid = 0.5 * (vmin + vmax)
 
             hp.visufunc.mollview(
                 map=output_prob_hpmap_plotting,
@@ -1556,8 +1562,25 @@ class PriorFollowup(FastResponseAnalysis):
                 bgcolor="white",
                 badcolor="white",
                 rot=(180, 0, 0),
+                unit="Probability",  # colorbar label
+
             )
-            hp.graticule(verbose=True)
+            cbar_ax = fig.axes[-1] 
+            cbar_ax.set_xticks([vmin, vmid, vmax])
+            cbar_ax.set_xticklabels([f"{vmin:.2g}", f"{vmid:.2g}", f"{vmax:.2g}"])
+            hp.graticule(verbose=False)
+            plt.text(2.0, 0.0, r"$0^\circ$", ha="left", va="center")
+            plt.text(1.9, 0.45, r"$30^\circ$", ha="left", va="center")
+            plt.text(1.4, 0.8, r"$60^\circ$", ha="left", va="center")
+            plt.text(1.9, -0.45, r"$-30^\circ$", ha="left", va="center")
+            plt.text(1.4, -0.8, r"$-60^\circ$", ha="left", va="center")
+            plt.text(2.0, -0.15, r"$0^\circ$", ha="center", va="center")
+            plt.text(1.333, -0.15, r"$60^\circ$", ha="center", va="center")
+            plt.text(0.666, -0.15, r"$120^\circ$", ha="center", va="center")
+            plt.text(0.0, -0.15, r"$180^\circ$", ha="center", va="center")
+            plt.text(-0.666, -0.15, r"$240^\circ$", ha="center", va="center")
+            plt.text(-1.333, -0.15, r"$300^\circ$", ha="center", va="center")
+            plt.text(-2.0, -0.15, r"$360^\circ$", ha="center", va="center")
             ax = plt.gca()
             text_objs = ax.findobj(lambda artist: isinstance(artist, Text))
             for obj in text_objs:
