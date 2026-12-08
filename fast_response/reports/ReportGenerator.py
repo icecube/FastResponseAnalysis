@@ -398,8 +398,9 @@ class ReportGenerator(object):
             for plot_name, plot_path in self._figure_list:
                 if os.path.isfile(self.dirname + '/' + plot_path):
                     f.write(
-                        r"\newcommand{"+"\\"+plot_name+"}{"+ self.dirname+"/"+
-                        plot_path +
+                        r"\newcommand{"+"\\"+plot_name+"}{"+ "\\includegraphics[width=0.8\\textwidth]" +
+                        "{" + self.dirname+"/"+
+                        plot_path + "}" +
                         "}\n"
                     )
     
