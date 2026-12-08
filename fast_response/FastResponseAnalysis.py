@@ -1410,7 +1410,7 @@ class PriorFollowup(FastResponseAnalysis):
         # We want a function P(RA, DEC | X) where X is the neutrino data
         # Compute the entire likelihood space P(X | RA, DEC, ns, gamma)
         # Apply Bayes rule, marginalize over nuisance parameters to get P(RA, DEC | X)
-        assert self._fix_index
+        assert self._fix_index, "Must fix index for posterior scan"
         if(scan_nsigma is None):
             scan_nsigma=self._pixel_scan_nsigma
         print("Starting Posterior Calc")
