@@ -8,13 +8,17 @@ The current implementation houses the code for responding to
 * IceCube alert events
 * Gravitational Wave events
 
-## Dependencies
-To install all dependencies external from IceCube software, we recommend creating a virtual environment, and pip installing the required packages, which are given in the file `requirements.txt`. This can be set up using (current FRA uses Python 3.7.5 or 3.12.5):
+## Dependencies of the package
 
-* Activate CVMFS toolchain (py3-v4 -- py3-v4.4.2)
+To install all dependencies external from IceCube software, we recommend creating a virtual environment, and pip installing this package with its dependencies there. The specifics depend on what versions you are using; currently FRA runs
+
+* under Python 3.7.5 under EL7 on the `realtime` host, i.e. first activating the CVMFS toolchain **py3-v4**
+* with newer Python versions e.g. 3.12.5 on the `cobalt` hosts, i.e. first activating the CVMFS toolchain **py3-v4.4.2** or **py3-v4.4.3**
+
+### py3-v4
 
 ```console
-python3 -m venv --system-site-packages fra_env
+python3 -m venv fra_env
 source fra_env/bin/activate
 ```
 
@@ -24,15 +28,40 @@ You should then install `fast_response` into this environment by navigating into
 
 ```console
 pip install -e .
+pip install -r requirements.txt
+```
+which will install it with its dependencies.
+
+### py3-v4.4.2/3
+
+```console
+python3 -m venv --system-site-packages fra_env
+source fra_env/bin/activate
+```
+This will create a virtual environment named `fra_env`, and the `source fra_env/bin/activate` line will activate the environment.
+
+You should then install `fast_response` into this environment by navigating into the FastResponseAnalysis and running
+
+```console
+pip install -e .
 ```
 which will install it with its dependencies, but not override packages from CVMFS (e.g. NumPy).
 
+## Docs
+
 The docs are built using [Sphinx](https://www.sphinx-doc.org/en/master/). If you want to build your own set of docs, you should also `pip install sphinx` to the environment, and the docs can be built following the instructions [in the Sphinx docs here](https://www.sphinx-doc.org/en/master/usage/quickstart.html#running-the-build).
 
+## Other required software
 
-This package also has dependencies on IceCube software, specifically [IceTray](https://github.com/icecube/icetray), [realtime](https://github.com/icecube/realtime), and [Skylab](https://github.com/icecube/skylab). `realtime` is a parasitic metaproject, meaning you need a built version of `icetray` before building the `realtime` environment. 
+This package also has dependencies on IceCube software, specifically [IceTray](https://github.com/icecube/icetray), [realtime](https://github.com/icecube/realtime), and [Skylab](https://github.com/icecube/skylab).
 
-After you have a version of `IceTray` installed and built, you will want to do a parasitic build of the realtime project, building off of this version of `icetray`. To do this, navigate to a new directory where you want your realtime project to live, and run
+* SkyLab is a Python package and can be installed with `pip`.
+
+*  `realtime` is a parasitic metaproject, meaning you need a built version of `icetray` before building the `realtime` environment. Normally this should be built against the same Python/CVMFS toolchain as used in your virtual environment.
+
+### Realtime, py3-v4
+
+Install and build a version of `IceTray`, or take a suitable one from CVMFS. Then you will want to do a parasitic build of the realtime project, building off of this version of `icetray`. To do this, navigate to a new directory where you want your realtime project to live, and run
 
 ```console
 git clone git@github.com:icecube/realtime.git src
@@ -54,7 +83,36 @@ In the future, you will not need to jump through these hoops, and you can load t
 source [PATH_TO_VENV]/fra_env/bin/activate
 ```
 
-### Options
+### Realtime, py3-v4.4.2/3
+
+Obtain the current version of the realtime metaproject:
+
+```console
+git clone git@github.com:icecube/realtime.git src
+```
+
+Then follow the installation instructions in `src/README`. In case the base icetray in the README uses a different Python/CVMFS toolchain as used in your virtual environment, then build or find one that matches, and use it in the pertinent step of the README:
+
+```console
+cmake ../src -DMETAPROJECT=/path/to/icetray/build -DCMAKE_INSTALL_PREFIX=icetray-plus -DI3_SOURCE_DIR=/path/to/icetray/src
+```
+
+Afterwards, you can activate it by 
+
+```console
+/path/to/realtime/build/env-shell.sh
+```
+
+A full environment script wrapper could then look like this:
+
+```console
+#!/bin/bash
+eval $(/cvmfs/icecube.opensciencegrid.org/py3-v4.4.3/setup.sh)
+source /path/to/fra_env/bin/activate
+/path/to/realtime/build/env-shell.sh python "$@"
+```
+
+## Options
 To specify where the output should go, you can set the environment variable with 
 ```console
 export FAST_RESPONSE_OUTPUT=[PATH_TO_OUTPUT_DIR]
