@@ -350,9 +350,11 @@ def parse_notice(params, wait_for_llama=False, heartbeat=False):
         # warn us if the data is not good
         logger.warning(f'NotOK data found for {eventtype} event. Not sending a GCN!')
         if params['role'] == 'observation' and not heartbeat:
-            fra_bot.post_short_msg(
-                f'Combine_results_kafka: NotOK data found for {eventtype} event, {event_name_params[0]}. Not sending the GCN!'
-            )
+            for channel in ['fra-shifting','gwnu']:
+                bot = slackbot(channel)
+                bot.post_short_msg(
+                    f'Combine_results_kafka: NotOK data found for {eventtype} event, {event_name_params[0]}. Not sending the GCN!'
+                )
         return
     else:
         logger.info('Data quality check passed (hooray!)')
