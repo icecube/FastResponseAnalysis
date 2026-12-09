@@ -7,7 +7,7 @@ Updated Date: December 2026
 
 import os
 import pandas as pd
-from datetime import datetime, UTC
+from datetime import datetime, timezone
 from slack_sdk import WebClient
 from slack_sdk.errors import SlackApiError
 from dotenv import load_dotenv
@@ -79,7 +79,7 @@ class slackbot(object):
         try: 
             shifter_file = os.path.join(analysis_path, '../slack_posters/fra_shifters.csv')
             shifters = pd.read_csv(shifter_file)
-            now = datetime.now(UTC)
+            now = datetime.now(timezone.utc)
 
             for _, row in shifters.iterrows():
                 # Convert shifting schedule from CT to UTC
