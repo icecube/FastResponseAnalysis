@@ -222,6 +222,42 @@ Grabbing data
 
 Performance plots will be saved and a report with the results generated in the same way as the above analyses. The output directory is specified in the same way as above, with the `FAST_RESPONSE_OUTPUT` environment variable.
 
+## Tutorial -- DNN Cascades gravitational wave followup
+
+To follow up a gravitational wave event with DNN Cascades, navigate to `fast_response/scripts` and run `run_dnnc_gw_followup.py`. You'll need to know:
+1. The name of the GW event
+2. The time of the GW (in ISO format *with* a "T" separator)
+3. The skymap for the GW, which can be a URL, or a path to the file. (These are converted from MOC to flat skymaps beforehand, as in the GW followup using GFU.)
+
+For example:
+```console
+python run_dnnc_gw_followup.py --name "S191216ap Update" --time "2025-01-14T08:22:40.223"  --skymap "https://gracedb.ligo.org/api/superevents/S191216ap/files/LALInference.fits.gz,0"
+```
+Additionally, you can choose to pass the argument `--allow_neg_ts` (bool) if you want to use the convention where a negative TS is allowed. The default is to use the convention TS>=0, and that is how the analysis has been approved.
+
+When running the code, you will see a printout like (similar to the externally triggered follow up):
+```
+********************************************************************************                                                                             
+ ____  _   _ _   _  ____    ______        __
+|  _ \| \ | | \ | |/ ___|  / ___\ \      / /
+| | | |  \| |  \| | |     | |  _ \ \ /\ / / 
+| |_| | |\  | |\  | |___  | |_| | \ V  V /  
+|____/|_| \_|_| \_|\____|  \____|  \_/\_/   
+                                             
+ _____     _ _                           
+|  ___|__ | | | _____      ___   _ _ __  
+| |_ / _ \| | |/ _ \ \ /\ / / | | | '_ \ 
+|  _| (_) | | | (_) \ V  V /| |_| | |_) |
+|_|  \___/|_|_|\___/ \_/\_/  \__,_| .__/ 
+                                  |_|    
+
+********************************************************************************
+Working on unscrambled (UNBLINDED) data
+Grabbing data
+```
+
+Performance plots will be saved and a report with the results generated in the same way as the above analyses. The output directory is specified in the same way as above, with the `FAST_RESPONSE_OUTPUT` environment variable.
+
 ## Contacts
 Please send any questions or feature requests to:
 * Jessie Thwaites (jthwaites@icecube.wisc.edu)
