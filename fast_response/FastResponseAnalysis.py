@@ -1228,7 +1228,7 @@ class PriorFollowup(FastResponseAnalysis):
         else:
             return ts, ns
 
-    def inject_events(self, ninj=0):
+    def get_events_to_inject(self, ninj=0):
         """
         Returns a sample of ninj (no poisson fluctuations) events from the injector
         """
