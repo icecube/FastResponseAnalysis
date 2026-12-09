@@ -20,7 +20,7 @@ To install all dependencies external from IceCube software, we recommend creatin
 ```console
 python3 -m venv fra_env
 source fra_env/bin/activate
-pip install -r requirements.txt
+pip install -r /path/to/fast-response/requirements.txt
 ```
 
 This will create a virtual environment named `fra_env`, and the `source fra_env/bin/activate` line will activate the environment. Afterwards the dependencies of the package are installed in the specific frozen versions which work in this environment.
