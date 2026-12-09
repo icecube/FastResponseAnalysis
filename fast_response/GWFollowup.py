@@ -666,7 +666,7 @@ class GWFollowupPlottingMixIn:
             for i in range(self.events_rec_array.size):
                 ts, p = self.per_event_scan(self.events_rec_array[i])
                 self.events_rec_array['pvalue'][i] = p
-        elif self.p is None: # probably don't have the inputs needed
+        elif self.tsd is None: # still as set in the constructor => can not calculate p-values
             for i in range(self.events_rec_array.size):
                 self.events_rec_array['pvalue'][i] = None
         else:
