@@ -1237,7 +1237,7 @@ class PriorFollowup(FastResponseAnalysis):
         )
         return sample
 
-    def plot_prior_zoom(self,central_point=None,plotting_location=None, format=True):
+    def plot_prior_zoom(self,central_point=None,plotting_location="", format=True):
         r"""
         Generates a zoomed in skymap plot around the best fit location from the maximum likelihood analysis
 
@@ -1251,6 +1251,8 @@ class PriorFollowup(FastResponseAnalysis):
             whether to format the skymap
         """
         # Format the skymap if told to format (usually formatted at construction so shouldn't change anything)
+        if(plotting_location==""):
+            plotting_location=f.analysispath + '/'
         if format:
             skymap = self.format_skymap(self.skymap)
         else:
