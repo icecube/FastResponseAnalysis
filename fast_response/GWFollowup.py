@@ -684,7 +684,6 @@ class GWFollowupPlottingMixIn:
         ------------
         custom_events: masked array
             Ontime event(s) loaded in Skylab to use when running the all sky scan.
-            Must have the field "enum" if used with a Multi*Followup.
         
         Returns
         -----------
