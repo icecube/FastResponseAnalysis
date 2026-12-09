@@ -498,9 +498,10 @@ def _log_colorbar(prob_map):
     vmax = np.nanmax(prob_map)
     positive = prob_map[np.isfinite(prob_map) & (prob_map != 0)]
     log_min = np.log10(positive.min())
+    log_min = max(np.log10(positive.min()), log_max - 8)
 
     plot_color_bar(
-        range=[np.log10(positive.min()), log_max],
+        range=[log_min, log_max],
         cmap="viridis",
         col_label=r"Posterior PDF",
         offset=0,
