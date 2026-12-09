@@ -1541,7 +1541,6 @@ class PriorFollowup(FastResponseAnalysis):
         # set 0s to nan for plotting
         output_prob_hpmap_plotting = copy.deepcopy(output_prob_hpmap)
         output_prob_hpmap_plotting[output_prob_hpmap_plotting == 0] = np.nan
-
         # Add Plotting
         if plotting_location is not None:
             print("Plotting Posterior Results")
