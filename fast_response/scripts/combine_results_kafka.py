@@ -223,11 +223,7 @@ def data_quality_check(event_mjd):
     
     run_table = query_db_runs(data_window)
     good_runs = []
-    for i, run in enumerate(run_table):
-        # check if runs failed: if so, no end time is listed. Assume start of next run
-        if (run['status']=='FAIL') and (run != run_table[-1]):
-            run['stop'] = run_table[i+1]['start']
-
+    for run in run_table:
         # check for both start and stop of analysis window, to catch the case where 
         # one analysis spans multiple runs
         start_in_run = (Time(run['start'], format='iso') < data_window[0]) and \

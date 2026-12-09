@@ -284,9 +284,14 @@ def query_db_runs(time_window):
             run_table = json.load(fi)
 
     #add duration to run table
-    for run in run_table:
+    for i, run in enumerate(run_table):
         runstart = Time(run['start'],format='iso',scale='utc')
-        if run['stop'] is None:
+        if (run['stop'] is None) and (run['status']=='FAIL') and (run != run_table[-1]):
+            # check if runs failed: if so, no end time is listed. Assume start of next run
+            runstop = Time(run_table[i+1]['start'],format='iso',scale='utc')
+            run['stop'] = runstop.iso
+        elif run['stop'] is None:
+            # ongoing runs have no end time
             runstop  = now
             run['stop']=runstop.iso
         else:
