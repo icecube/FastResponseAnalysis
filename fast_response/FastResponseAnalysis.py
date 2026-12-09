@@ -1375,7 +1375,7 @@ class PriorFollowup(FastResponseAnalysis):
         self,
         flux_to_test=[1, 2, 3, 4, 5],
         prior_func=lambda ns, gamma, ra, dec: 1,
-        plotting_location=None,
+        plotting_location="",
         custom_events=None,
         use_flux=False,
         scan_nsigma=None
@@ -1410,6 +1410,9 @@ class PriorFollowup(FastResponseAnalysis):
         # Compute the entire likelihood space P(X | RA, DEC, ns, gamma)
         # Apply Bayes rule, marginalize over nuisance parameters to get P(RA, DEC | X)
         assert self._fix_index, "Must fix index for posterior scan"
+        if(plotting_location==""):
+            plotting_location=f.analysispath + '/'
+
         if(scan_nsigma is None):
             scan_nsigma=self._pixel_scan_nsigma
         print("Starting Posterior Calc")
