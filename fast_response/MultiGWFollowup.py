@@ -76,6 +76,26 @@ class MultiGWFollowup(GWFollowupPlottingMixIn, MultiPriorFollowup):
         self.coincident_events = [dict(zip(events.dtype.names, x)) for x  in events]
         self.save_items['coincident_events'] = self.coincident_events
 
+    def per_event_scan(self, custom_events):
+            """Runs the all-sky scan for only one (or certain) events on the sky
+    
+            Parameters
+            ------------
+            custom_events: masked array
+                Ontime event(s) loaded in Skylab to use when running the all sky scan.
+                Must have the field "enum".
+            
+            Returns
+            -----------
+            ts: float
+                best-fit TS using only this event
+            p: float
+                p-value for the given event(s)
+            """
+            if custom_events:
+                assert "enum" in custom_events.dtype.names, "custom_events are missing 'enum' field, scan will not be able to separate datasets"
+            return super().per_event_scan(custom_events)
+
 
 class OnlyDNNOnlineFollowup(PriorFollowup):
     _base_dir = "/data/user/chraab/fast_response/multisample/extended_archival_floating"
