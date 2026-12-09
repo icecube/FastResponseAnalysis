@@ -62,7 +62,7 @@ def time_axis(ax, run_table, time_window):
     for run in run_table:
         runStart = Time(run['start'], format='iso', scale='utc').plot_date
         runStop = Time(run['stop'], format='iso', scale='utc').plot_date
-        isBadRun = (run['OK'] == 'NotOK')
+        isBadRun = (run['OK'] == 'NotOK') and (run['status'] != 'UNKNOWN')
         plt.axvline(runStart, ls = '--', lw = 0.75, c = 'grey')
         plt.axvline(runStop, ls = '--', lw = 0.75, c = 'grey')
         
