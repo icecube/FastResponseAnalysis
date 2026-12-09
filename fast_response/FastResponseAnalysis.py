@@ -1300,7 +1300,7 @@ class PriorFollowup(FastResponseAnalysis):
             range=[0, np.nanmax(self.skymap)],
             cmap="viridis",
             col_label=r"Skymap Prior PDF",
-            offset=-10,
+            offset=0,
             labels=[
                 0,
                 "{0:.2e}".format(np.nanmax(self.skymap) / 2),
@@ -1568,22 +1568,23 @@ class PriorFollowup(FastResponseAnalysis):
             cbar_ax.set_xticks([vmin, vmid, vmax])
             cbar_ax.set_xticklabels([f"{vmin:.2g}", f"{vmid:.2g}", f"{vmax:.2g}"])
             hp.graticule(verbose=False)
-            plt.text(2.0, 0.0, r"$0^\circ$", ha="left", va="center")
-            plt.text(1.9, 0.45, r"$30^\circ$", ha="left", va="center")
-            plt.text(1.4, 0.8, r"$60^\circ$", ha="left", va="center")
-            plt.text(1.9, -0.45, r"$-30^\circ$", ha="left", va="center")
-            plt.text(1.4, -0.8, r"$-60^\circ$", ha="left", va="center")
-            plt.text(2.0, -0.15, r"$0^\circ$", ha="center", va="center")
-            plt.text(1.333, -0.15, r"$60^\circ$", ha="center", va="center")
-            plt.text(0.666, -0.15, r"$120^\circ$", ha="center", va="center")
-            plt.text(0.0, -0.15, r"$180^\circ$", ha="center", va="center")
-            plt.text(-0.666, -0.15, r"$240^\circ$", ha="center", va="center")
-            plt.text(-1.333, -0.15, r"$300^\circ$", ha="center", va="center")
-            plt.text(-2.0, -0.15, r"$360^\circ$", ha="center", va="center")
+       
             ax = plt.gca()
             text_objs = ax.findobj(lambda artist: isinstance(artist, Text))
             for obj in text_objs:
                 obj.set_fontsize(30)
+            plt.text(2.0, 0.0, r"$0^\circ$", ha="left", va="center", fontsize=10)
+            plt.text(1.9, 0.45, r"$30^\circ$", ha="left", va="center", fontsize=10)
+            plt.text(1.4, 0.8, r"$60^\circ$", ha="left", va="center", fontsize=10)
+            plt.text(1.9, -0.45, r"$-30^\circ$", ha="left", va="center", fontsize=10)
+            plt.text(1.4, -0.8, r"$-60^\circ$", ha="left", va="center", fontsize=10)
+            plt.text(2.0, -0.15, r"$0^\circ$", ha="center", va="center", fontsize=10)
+            plt.text(1.333, -0.15, r"$60^\circ$", ha="center", va="center", fontsize=10)
+            plt.text(0.666, -0.15, r"$120^\circ$", ha="center", va="center", fontsize=10)
+            plt.text(0.0, -0.15, r"$180^\circ$", ha="center", va="center", fontsize=10)
+            plt.text(-0.666, -0.15, r"$240^\circ$", ha="center", va="center", fontsize=10)
+            plt.text(-1.333, -0.15, r"$300^\circ$", ha="center", va="center", fontsize=10)
+            plt.text(-2.0, -0.15, r"$360^\circ$", ha="center", va="center", fontsize=10)
             plt.savefig(os.path.join(plotting_location, f"{self.analysisid}_PosteriorMap.png"),bbox_inches="tight")
             plt.close()
 

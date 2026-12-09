@@ -566,7 +566,7 @@ def plot_ns_profiles(finalProbs,val,nside):
         plt.plot(nss_temp, p_temp, color=cmap.to_rgba(total_val))
     cmap.set_array([])
     cbar = plt.colorbar(cmap)
-    cbar.set_label("log Pixel Probability", fontsize=30)
+    cbar.set_label("$\ln$ Pixel Probability", fontsize=30)
     plt.xlabel("ns", fontsize=30)
     plt.ylabel("probability", fontsize=30)
     plt.tick_params(axis="both", labelsize=24)
