@@ -1227,7 +1227,7 @@ class PriorFollowup(FastResponseAnalysis):
         self.ts_scan = val
         t2 = time.time()
         print("finished scan, took {} s".format(t2-t1))
-        try:
+        if val.size > 0:
             ts = val['TS_spatial_prior_0'].max()
             max_prior = np.argmax(val['TS_spatial_prior_0'])
             ns = val['nsignal'][max_prior]
@@ -1247,8 +1247,13 @@ class PriorFollowup(FastResponseAnalysis):
             self.scanned_pixels = hp.ang2pix(
                 self.nside, np.pi/2. - val['dec'], val['ra']
             )
-        except Exception as e: # TODO be more specific, eg empty scan => argmax fails
-            print("Exception:", e, "\nSetting TS=0 and best fit from skymap.")
+        else:
+            coincidence_str = "on-time"
+            if self._containment is not None:
+                coincidence_str += f" within {self._containment:.2%} containment region"
+            print("Empty sky scan, no coincident events\n"
+                 f"({coincidence_str})\n"
+                  "Setting TS=0 and best fit from skymap.")
             ts, ns = 0., 0.
             if self._float_index:
                 gamma_fit = 2.0
