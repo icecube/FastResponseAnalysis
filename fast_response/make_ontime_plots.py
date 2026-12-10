@@ -1,3 +1,4 @@
+import os, json, datetime
 import seaborn as sns
 import numpy as np
 import pandas as pd
@@ -9,9 +10,20 @@ mpl.use('agg')
 import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
 
+use_urllib2 = True
+try:
+    import urllib2, urllib
+except:
+    use_urllib2 = False
+    import urllib.request, urllib.parse, urllib.error
+
+from dotenv import load_dotenv
+load_dotenv()
+from fast_response import plotting_utils
+
 ############################# Plotting Parameters #############################
 mpl.use('agg')
-mpl.rcParams['text.usetex'] = True
+mpl.rcParams['text.usetex'] = plotting_utils.USETEX
 try:
     mpl.rcParams['text.latex.unicode'] = True
 except:
@@ -51,7 +63,7 @@ def time_axis(ax, run_table, time_window):
     for run in run_table:
         runStart = Time(run['start'], format='iso', scale='utc').plot_date
         runStop = Time(run['stop'], format='iso', scale='utc').plot_date
-        isBadRun = (run['OK'] == 'NotOK')
+        isBadRun = (run['OK'] == 'NotOK') and (run['status'] != 'UNKNOWN')
         plt.axvline(runStart, ls = '--', lw = 0.75, c = 'grey')
         plt.axvline(runStop, ls = '--', lw = 0.75, c = 'grey')
         
@@ -166,7 +178,7 @@ def make_rate_plots(time_window, run_table, query_events, dirname, season='neutr
     plt.ylabel('Rate (mHz)', fontsize = 16)
     fig.autofmt_xdate()
     plt.locator_params(axis='x', nbins = 8)
-    plt.grid(b = True, axis = 'y', alpha = 0.3)
+    plt.grid(True, axis = 'y', alpha = 0.3)
     plt.savefig('{}/GFU_rate_plot.png'.format(dirname))
 
     try:
@@ -187,7 +199,7 @@ def make_rate_plots(time_window, run_table, query_events, dirname, season='neutr
     plt.ylabel('Badness (s)', fontsize = 16)
     fig.autofmt_xdate()
     plt.locator_params(axis='x', nbins = 8)
-    plt.grid(b = True, axis = 'y', alpha = 0.3)
+    plt.grid(True, axis = 'y', alpha = 0.3)
     plt.savefig('{}/badness_plot.png'.format(dirname))
     
     try:
@@ -235,6 +247,80 @@ def make_rate_plots(time_window, run_table, query_events, dirname, season='neutr
         plt.ylabel('{} {}'.format(name, unit), fontsize = 16)
         fig.autofmt_xdate()
         plt.locator_params(axis='x', nbins = 8)
-        plt.grid(b = True, axis = 'y', alpha = 0.3)
+        plt.grid(True, axis = 'y', alpha = 0.3)
         plt.savefig('{}/{}_plot.png'.format(dirname, rate))
-        
+
+def query_db_runs(time_window):
+    """ Queries IceCube Live for the ontime window, 
+    plus 8 hours on either side (or as much as possible, if in realtime)
+
+    Parameters
+    -----------
+    time_window: tuple of astropy.time Time objects
+        (start, stop) for the analysis, in mjd
+    
+    Returns
+    ----------
+    dict: 
+        table of runs loaded, and status of the runs
+    """
+    
+    run_url = 'https://live.icecube.wisc.edu/run_info/' 
+    user = os.getenv('IC_USER')
+    pasw = os.getenv('IC_PASS')
+    run_query = {'user':user, 'pass':pasw,
+                    'start':(Time(time_window[0],precision=0)
+                            - TimeDelta(8*3600,format='sec')).iso,
+                    'stop': (Time(time_window[1],precision=0)
+                            + TimeDelta(8*3600,format='sec')).iso}
+    now = Time(datetime.datetime.now()+datetime.timedelta(hours=6),scale='utc',precision=0)
+    if use_urllib2:
+        run_table = json.loads(urllib2.urlopen(
+            urllib2.Request(run_url, urllib.urlencode(run_query)),
+            timeout=500).read())
+    else:
+        req_data = urllib.parse.urlencode(run_query).encode("utf-8")
+        req = urllib.request.Request(run_url)
+        with urllib.request.urlopen(req, data=req_data, timeout=500) as fi:
+            run_table = json.load(fi)
+
+    #add duration to run table
+    for i, run in enumerate(run_table):
+        runstart = Time(run['start'],format='iso',scale='utc')
+        if (run['stop'] is None) and (run['status']=='FAIL') and (run != run_table[-1]):
+            # check if runs failed: if so, no end time is listed. Assume start of next run
+            runstop = Time(run_table[i+1]['start'],format='iso',scale='utc')
+            run['stop'] = runstop.iso
+        elif run['stop'] is None:
+            # ongoing runs have no end time
+            runstop  = now
+            run['stop']=runstop.iso
+        else:
+            runstop  = Time(run['stop'],scale='utc',precision=0)
+
+        dt=int((runstop-runstart).sec)
+        hours = int(dt)//3600
+        minutes = int(dt)//60-hours*60
+        seconds = dt%60
+
+        livetime = (min(time_window[1],runstop)-
+                    max(time_window[0],runstart)).sec
+        run['livetime'] = livetime if livetime > 0 else 0
+        if (run['livetime'] > 86400. * 2) or (hours > 100):
+            run['livetime'] = 0
+            run['stop'] = run['start']
+            dt=0
+            hours = 0
+            minutes = 0
+            seconds = 0
+
+        run['duration_sec'] = dt
+        run['duration'] = "{:01d}:{:02d}:{:02d}".format(hours,minutes,seconds)
+        run['OK'] = ("OK" if run['status'] in ['SUCCESS']
+                        and run['lightmode'] in ['dark']
+                        and run['filter_mode'] in ['PhysicsFiltering']
+                        and run['run_mode'] in ['PhysicsTrig']
+                        else "NotOK"
+                        )
+
+    return run_table

@@ -1,11 +1,13 @@
 r"""
 Updated slack poster class to use new slack apps
-Jessie Thwaites, March 2025
+
+Author: Jessie Thwaites, Alicia Mand
+Updated Date: December 2026
 """
 
 import os
 import pandas as pd
-from datetime import datetime
+from datetime import datetime, timezone
 from slack_sdk import WebClient
 from slack_sdk.errors import SlackApiError
 from dotenv import load_dotenv
@@ -54,14 +56,39 @@ class slackbot(object):
             return None
 
     def get_shifter_id(self):
+        """
+        Identify the currently on-shift FRA shifter(s). 
+
+        Reads the shifter schedule from fra_shifters.csv, converts from Central Time to UTC
+        and identifies the person/people on shift to be tagged in a slack message. 
+
+        Parameters
+        ----------
+        NONE
+
+        Returns
+        ----------
+        on_shift: str
+            String of slack IDs (separated by spaces) in the FRA-shifting channel of all 
+            FRA shifters who are currently on shift, or an empty string if no shifters are 
+            found/if there is an error. 
+
+        """
         analysis_path = os.environ.get('FAST_RESPONSE_SCRIPTS')
         on_shift = ''
         try: 
-            shifters = pd.read_csv(os.path.join(analysis_path,'../slack_posters/fra_shifters.csv'), 
-                                parse_dates=[0,1])
-            for i in shifters.index:
-                if shifters['start'][i]<datetime.utcnow()<shifters['stop'][i]:
-                    on_shift+='<@{}> '.format(shifters['slack_id'][i]) 
+            shifter_file = os.path.join(analysis_path, '../slack_posters/fra_shifters.csv')
+            shifters = pd.read_csv(shifter_file)
+            now = datetime.now(timezone.utc)
+
+            for _, row in shifters.iterrows():
+                # Convert shifting schedule from CT to UTC
+                start_time = pd.to_datetime(row['start']).tz_localize("America/Chicago").tz_convert("UTC")
+                stop_time = pd.to_datetime(row['stop']).tz_localize("America/Chicago").tz_convert("UTC")
+
+                # Check who is currently on shift
+                if start_time <= now < stop_time:
+                    on_shift+='<@{}> '.format(row['slack_id'])
         except Exception as e: 
             print(f"Error finding shifters: {e}")
 

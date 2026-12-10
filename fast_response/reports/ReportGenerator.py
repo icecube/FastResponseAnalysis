@@ -9,16 +9,9 @@
 
 import numpy as np
 import pandas as pd
-import os, json, datetime
+import os, datetime
 import logging as log
 from dotenv import load_dotenv
-
-use_urllib2 = True
-try:
-    import urllib2, urllib
-except:
-    use_urllib2 = False
-    import urllib.request, urllib.parse, urllib.error
 
 import icecube.realtime_tools.live
 import subprocess
@@ -27,8 +20,8 @@ from os.path import expanduser
 from icecube             import icetray
 import skylab
 from skylab.datasets import Datasets
-from astropy.time        import Time, TimeDelta
-from fast_response.make_ontime_plots   import make_rate_plots
+from astropy.time        import Time
+from fast_response.make_ontime_plots   import make_rate_plots, query_db_runs
 import fast_response
 
 log.basicConfig(level=log.ERROR)
@@ -119,76 +112,6 @@ class ReportGenerator(object):
             r"\end{longtable}"+
             "}\n")
 
-    def query_db_runs(self, time_window):
-        """ Queries IceCube Live for the ontime window, 
-        plus 8 hours on either side (or as much as possible, if in realtime)
-
-        Parameters
-        -----------
-        time_window: tuple of astropy.time Time objects
-            (start, stop) for the analysis, in mjd
-        
-        Returns
-        ----------
-        dict: 
-            table of runs loaded, and status of the runs
-        """
-        
-        run_url = 'https://live.icecube.wisc.edu/run_info/' 
-        user = os.getenv('IC_USER')
-        pasw = os.getenv('IC_PASS')
-        run_query = {'user':user, 'pass':pasw,
-                     'start':(Time(time_window[0],precision=0)
-                              - TimeDelta(8*3600,format='sec')).iso,
-                     'stop': (Time(time_window[1],precision=0)
-                              + TimeDelta(8*3600,format='sec')).iso}
-        now = Time(datetime.datetime.now()+datetime.timedelta(hours=6),scale='utc',precision=0)
-        if use_urllib2:
-            run_table = json.loads(urllib2.urlopen(
-                urllib2.Request(run_url, urllib.urlencode(run_query)),
-                timeout=500).read())
-        else:
-            req_data = urllib.parse.urlencode(run_query).encode("utf-8")
-            req = urllib.request.Request(run_url)
-            with urllib.request.urlopen(req, data=req_data, timeout=500) as fi:
-                run_table = json.load(fi)
-
-        #add duration to run table
-        for run in run_table:
-            runstart = Time(run['start'],format='iso',scale='utc')
-            if run['stop'] is None:
-                runstop  = now
-                run['stop']=runstop.iso
-            else:
-                runstop  = Time(run['stop'],scale='utc',precision=0)
-
-            dt=int((runstop-runstart).sec)
-            hours = int(dt)//3600
-            minutes = int(dt)//60-hours*60
-            seconds = dt%60
-
-            livetime = (min(time_window[1],runstop)-
-                        max(time_window[0],runstart)).sec
-            run['livetime'] = livetime if livetime > 0 else 0
-            if (run['livetime'] > 86400. * 2) or (hours > 100):
-                run['livetime'] = 0
-                run['stop'] = run['start']
-                dt=0
-                hours = 0
-                minutes = 0
-                seconds = 0
-
-            run['duration_sec'] = dt
-            run['duration'] = "{:01d}:{:02d}:{:02d}".format(hours,minutes,seconds)
-            run['OK'] = ("OK" if run['status'] in ['SUCCESS']
-                         and run['lightmode'] in ['dark']
-                         and run['filter_mode'] in ['PhysicsFiltering']
-                         and run['run_mode'] in ['PhysicsTrig']
-                         else "NotOK"
-                         )
-
-        return run_table
-
     @staticmethod
     def ontime_table(query_dict):
         """Makes a DataFrame of events, queried from IceCube Live
@@ -208,8 +131,6 @@ class ReportGenerator(object):
             newevent = event['value']['data']
             for key,val in list(newevent['reco']['splinempe'].items()): 
                 newevent['splinempe_'+key]=val
-            if '+' in newevent['eventtime']: 
-                newevent['eventtime'] = newevent['eventtime'].split('+')[0]
             if Time(newevent['eventtime'],scale='utc',format='iso') >= Time("2018-07-10 17:52:03.34", format='iso',scale='utc'):
                 newevent['muex'] = newevent['reco']['energy']['mpe_muex']
             del newevent['reco']
@@ -236,7 +157,7 @@ class ReportGenerator(object):
                 for event in self.analysis.coincident_events:
                     event_table+=[
                         ("Run:Event",'{}:{}'.format(event['run'], event['event'])),
-                        ("Time (MJD)","{}".format(
+                        ("Time","{}".format(
                             event['time'])),
                         (r'$\alpha$, $\delta$',"{:3.2f}\degree, {:+3.2f}\degree"
                             .format(np.rad2deg(event['ra']), np.rad2deg(event['dec']))),
@@ -336,10 +257,15 @@ class ReportGenerator(object):
                 command+"}\n")
 
     def generate_base_report(self):
-        """Generate the plots and tables that we will want to be in all reports. 
+        """Generate the report! This function does most of the heavy lifting.
+        Starts making the source LaTeX file (named r.tex), queries runs,
+        makes detector status plots, includes all plots for the analysis,
+        makes all tables for analysis parameters, runs, events, etc.
         """
 
-        self.run_table = self.query_db_runs(self.time_window)
+        report_fname = os.path.join(self.dirname, "r.tex")
+
+        self.run_table = query_db_runs(self.time_window)
         now = datetime.datetime.utcnow()
         self.ontime = {}
         self.ontime['type'] = 'database'
