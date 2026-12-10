@@ -457,8 +457,8 @@ class ReportGenerator(object):
             else:
                 self.write_table(f,"runstatustable",[],[])
 
-            f.write(r"\newcommand{\livetime}{"+'{:0,.1f}'.format(livetime)+"}\n" + 
-                    r"\newcommand{\goodLivetime}{"+'{:0,.1f} ({:0,.1f}\%)'.format(goodLivetime, goodLivetime/livetime*100)+"}\n")
+            f.write(r"\newcommand{\livetime}{"+'{:0,.1f}s'.format(livetime)+"}\n" + 
+                    r"\newcommand{\goodLivetime}{"+'{:0,.1f}s ({:0,.1f}\%)'.format(goodLivetime, goodLivetime/livetime*100)+"}\n")
 
             if self.ontime['type']=='database':
                 self.write_table(
