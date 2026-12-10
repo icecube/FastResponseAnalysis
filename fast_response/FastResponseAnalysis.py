@@ -13,7 +13,7 @@ from collections import Counter
 import h5py
 import healpy as hp
 import numpy as np
-from numpy.lib import recfunctions as recfuncs
+from numpy.lib import recfunctions as rf
 import seaborn as sns
 import matplotlib as mpl
 import matplotlib.pyplot as plt
@@ -779,10 +779,10 @@ class FastResponseAnalysis:
                 msk = events["run"] == int(self.skipped[0][0])
                 msk *= events["event"] == int(self.skipped[0][1])
                 plotting_utils.plot_events(
-                    self.skipped_event["dec"],
-                    self.skipped_event["ra"],
-                    self.skipped_event["sigma"] * self._angScale,
-                    col="grey",
+                    np.array(self.skipped_event["dec"]),
+                    np.array(self.skipped_event["ra"]),
+                    np.array(self.skipped_event["sigma"]) * self._angScale,
+                    col=["grey"],
                     with_dash=True,
                 )
                 events = events[~msk]
@@ -888,11 +888,9 @@ class FastResponseAnalysis:
         """
 
         events = self.llh_exp
-        events = events[(events['time'] < self.stop) & (events['time'] > self.start)]
-        events = self.llh.exp
-        events = events[(events["time"] < self.stop) & (events["time"] > self.start)]
         if custom_events is not None:
-            events = np.concatenate([events, custom_events])
+            events = self.unify_exp_array(np.copy(custom_events))
+        events = events[(events['time'] < self.stop) & (events['time'] > self.start)]
 
         col_num = 5000
         seq_palette = sns.color_palette("icefire", col_num)
@@ -1104,9 +1102,6 @@ class PriorFollowup(FastResponseAnalysis):
 
         logger.debug('PriorFollowup.__init__')
 
-        super().__init__(name, tstart, tstop, skipped=skipped, seed=seed,
-                       outdir=outdir, save=save, extension=extension)
-        
         super().__init__(
             name,
             tstart,
@@ -1366,13 +1361,13 @@ class PriorFollowup(FastResponseAnalysis):
             coincident_events = []
             if custom_events is not None:
                 for ev in custom_events:
-                    self.coincident_events.append({})
-                    self.coincident_events[-1]["delta_psi"] = -1
-                    self.coincident_events[-1]["spatial_w"] = -1
-                    self.coincident_events[-1]["energy_w"] = -1
-                    self.coincident_events[-1]['in_contour'] = True
+                    coincident_events.append({})
+                    coincident_events[-1]["delta_psi"] = -1
+                    coincident_events[-1]["spatial_w"] = -1
+                    coincident_events[-1]["energy_w"] = -1
+                    coincident_events[-1]['in_contour'] = True
                     for key in ["run", "event", "ra", "dec", "sigma", "logE", "time"]:
-                        self.coincident_events[-1][key] = ev[key]
+                        coincident_events[-1][key] = ev[key]
             for ev in events:
                 coincident_events.append({})
                 for key in ["run", "event", "ra", "dec", "sigma", "logE", "time"]:
@@ -1383,7 +1378,6 @@ class PriorFollowup(FastResponseAnalysis):
                 coincident_events[-1]["in_contour"] = True
         self.coincident_events = coincident_events
         self.save_items["coincident_events"] = coincident_events
-
     def unblind_TS(self, custom_events=None):
         r"""Unblind TS, either sky scan for spatial prior,
         or just at one location for a point source
@@ -1413,7 +1407,6 @@ class PriorFollowup(FastResponseAnalysis):
         if custom_events is not None:
             print("WARNING: Injected events passed to unblind_ts. Make sure this is intended!")
         print("Starting scan")
-        logger.debug(f"with nside={self.nside}, nsigma={self._pixel_scan_nsigma}, containment={self._containment}")
         val = self.llh.scan(
             0.0,
             0.0,
@@ -1426,25 +1419,25 @@ class PriorFollowup(FastResponseAnalysis):
         self.ts_scan = val
         t2 = time.time()
         print("finished scan, took {} s".format(t2 - t1))
-        try:
-            ts = val["TS_spatial_prior_0"].max()
-            max_prior = np.argmax(val["TS_spatial_prior_0"])
-            ns = val["nsignal"][max_prior]
+        if val.size > 0:
+            ts = val['TS_spatial_prior_0'].max()
+            max_prior = np.argmax(val['TS_spatial_prior_0'])
+            ns = val['nsignal'][max_prior]
             if self._float_index:
-                gamma_fit = val["gamma"][max_prior]
+                gamma_fit = val['gamma'][max_prior]
             else:
                 gamma_fit = np.nan
             if ts != 0.0:
-                self.skymap_fit_ra = val["ra"][max_prior]
-                self.skymap_fit_dec = val["dec"][max_prior]
+                self.skymap_fit_ra = val['ra'][max_prior]
+                self.skymap_fit_dec = val['dec'][max_prior]
             else:
                 max_pix = np.argmax(self.skymap)
                 theta, phi = hp.pix2ang(self.nside, max_pix)
-                dec = np.pi / 2.0 - theta
+                dec = np.pi/2. - theta
                 self.skymap_fit_ra = phi
                 self.skymap_fit_dec = dec
             self.scanned_pixels = hp.ang2pix(
-                self.nside, np.pi / 2.0 - val["dec"], val["ra"]
+                self.nside, np.pi/2. - val['dec'], val['ra']
             )
         else:
             coincidence_str = "on-time"
@@ -1460,7 +1453,7 @@ class PriorFollowup(FastResponseAnalysis):
                 gamma_fit = np.nan
             max_pix = np.argmax(self.skymap)
             theta, phi = hp.pix2ang(self.nside, max_pix)
-            dec = np.pi / 2.0 - theta
+            dec = np.pi/2. - theta
             self.skymap_fit_ra = phi
             self.skymap_fit_dec = dec
             self.scanned_pixels = None
@@ -1469,19 +1462,17 @@ class PriorFollowup(FastResponseAnalysis):
         self.ts, self.ns = ts, ns
         if self._float_index:
             self.gamma = gamma_fit
-            self.save_items["gamma"] = gamma_fit
-            print(f"gamma = {gamma_fit}")
-        print("\n\n")
-        self.save_items["ts"] = ts
-        self.save_items["ns"] = ns
-        self.save_items["fit_ra"] = self.skymap_fit_ra
-        self.save_items["fit_dec"] = self.skymap_fit_dec
-
+            self.save_items['gamma'] = gamma_fit
+            print(f'gamma = {gamma_fit}')
+        print('\n\n')
+        self.save_items['ts'] = ts
+        self.save_items['ns'] = ns
+        self.save_items['fit_ra'] = self.skymap_fit_ra
+        self.save_items['fit_dec'] = self.skymap_fit_dec
         if self._float_index:
             return ts, ns, gamma_fit
         else:
             return ts, ns
-
     def get_events_to_inject(self, ninj=0):
         """
         Returns a sample of ninj (no poisson fluctuations) events from the injector
@@ -1506,7 +1497,7 @@ class PriorFollowup(FastResponseAnalysis):
         """
         # Format the skymap if told to format (usually formatted at construction so shouldn't change anything)
         if(plotting_location==""):
-            plotting_location=f.analysispath + '/'
+            plotting_location=self.analysispath + '/'
         if format:
             skymap = self.format_skymap(self.skymap)
         else:
@@ -1856,12 +1847,12 @@ class PriorFollowup(FastResponseAnalysis):
             plt.close()
             
 
-            exp_temp=recfuncs.append_fields(
+            exp_temp=rf.append_fields(
                     self.llh.exp,
                     "is_mc",np.zeros(len(self.llh.exp), dtype=np.int8),  usemask=False,
                 )
             if custom_events is not None and len(custom_events) != 0:
-                mc_temp=recfuncs.append_fields(
+                mc_temp=rf.append_fields(
                                     custom_events,
                                     "is_mc",np.ones(len(custom_events), dtype=np.int8),  usemask=False,
                                 )
@@ -2255,7 +2246,7 @@ class PointSourceFollowup(FastResponseAnalysis):
         temporal_weights = self.llh.temporal_model.signal(self.llh._events)
         msk = spatial_weights * energy_ratio * temporal_weights > 10
         self.coincident_events = []
-        if custom_events != None:
+        if custom_events is not None:
             for ev in custom_events:
                 self.coincident_events.append({})
                 self.coincident_events[-1]["delta_psi"] = -1

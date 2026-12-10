@@ -390,16 +390,13 @@ def load_plotting_settings():
     mpl.rcParams["text.usetex"] = True
     try:
         mpl.rcParams["text.latex.unicode"] = True
-        mpl.rcParams["text.latex.unicode"] = True
     except:
         # new mpl doesn't like this rcParam
         pass
     mpl.rcParams["mathtext.rm"] = "Times New Roman"
     mpl.rcParams["mathtext.it"] = "Times New Roman:italic"
     mpl.rcParams["mathtext.bf"] = "Times New Roman:bold"
-    mpl.rcParams["mathtext.rm"] = "Times New Roman"
-    mpl.rcParams["mathtext.it"] = "Times New Roman:italic"
-    mpl.rcParams["mathtext.bf"] = "Times New Roman:bold"
+
 
     mpl.rc("font", family="serif", size=12)
     mpl.rcParams["xtick.labelsize"] = 16
@@ -677,7 +674,7 @@ def plot_ns_profiles(finalProbs,val,nside):
         plt.plot(nss_temp, p_temp, color=cmap.to_rgba(total_val))
     cmap.set_array([])
     cbar = plt.colorbar(cmap)
-    cbar.set_label("$\ln$ Pixel Probability", fontsize=30)
+    cbar.set_label(r"$\ln$ Pixel Probability", fontsize=30)
     plt.xlabel("ns", fontsize=30)
     plt.ylabel("probability", fontsize=30)
     plt.tick_params(axis="both", labelsize=24)
