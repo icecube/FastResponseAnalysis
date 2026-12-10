@@ -142,8 +142,7 @@ def process_gcn(params, mock=False):
         current_mjd = Time(datetime.utcnow(), scale='utc').mjd
         current_delay = current_mjd - event_mjd
 
-    skymap_base = 'https://gracedb.ligo.org/api/superevents/{}/files/'.format(params['superevent_id'])
-    skymap = skymap_base + params['event']['skymap_filename']
+    skymap = params["urls"]["skymap"]
 
     # Multiorder Coverage (MOC) map links are distributed over the GCNs. 
     # Download flattened (normal healpy) map from GraceDB
@@ -303,7 +302,7 @@ if __name__ == '__main__':
             logging.shutdown()
 
     else:
-        logger = FRA_Logger()
+        logger = FRA_Logger().logger
         logger.warning("Offline testing . . . ")
        
         # see if we've been passed an absolute path.
@@ -317,7 +316,8 @@ if __name__ == '__main__':
                 sys.exit()
 
         logger.info('Running offline on file: {}'.format(test_file))
-        params = json.loads(test_file)
+        with open(test_file, 'r') as f:      
+            params = json.load(f)
 
         mock=args.heartbeat
         #test runs on scrambles, observation runs on unblinded data

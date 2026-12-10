@@ -21,7 +21,7 @@ parser.add_argument(
     '--alert_mjd', type=float, required=True,
     help='MJD of alert event')
 parser.add_argument(
-    '--deltaT', type=float, default=172800., #[-0.1, +14]day: 1218240
+    '--tw', type=float, default=172800., #[-0.1, +14]day: 1218240
     help='time window to use (in sec)')
 parser.add_argument(
     '--ntrials', type=int, default=10000,
@@ -43,7 +43,7 @@ print('Output trials to directory: {}/trials'.format(args.outdir))
 
 fra_dir = os.path.dirname(fast_response.__file__)
 script = os.path.join(fra_dir, 'precomputed_background/alert_bkg_trials_withprior.py')
-deltaT = args.deltaT
+deltaT = args.tw
 skymap = args.skymap
 alert_mjd = args.alert_mjd
 
@@ -79,7 +79,7 @@ job = pycondor.Job(
     )
 
 for trial in range(int(args.ntrials / args.n_per_batch)):
-    job.add_arg(f'--deltaT {deltaT} --ntrials {args.n_per_batch} --outdir {args.outdir} --skymap {skymap} --alert_mjd {alert_mjd}')
+    job.add_arg(f'--tw {deltaT} --ntrials {args.n_per_batch} --outdir {args.outdir} --skymap {skymap} --alert_mjd {alert_mjd}')
 
 dagman = pycondor.Dagman(
     'fra_precompbg',
