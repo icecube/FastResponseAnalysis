@@ -34,6 +34,8 @@ class ReportGenerator(object):
     Generate report from a FastResponseAnalysis object
     """
     _figure_list = []
+    _tex_outputname = "_report.tex"
+    _base_tex_location = 'latex/report_general.tex'
 
     def __init__(self, analysis):
         self.analysis = analysis
@@ -65,6 +67,8 @@ class ReportGenerator(object):
             Time(self.source['start_mjd'], format='mjd'), 
             Time(self.source['stop_mjd'], format='mjd'))
         self.trigger = Time(self.source['trigger_mjd'], format='mjd')
+        
+        self.report_fname = os.path.join(self.dirname, "r.tex")
 
     def get_report_source(self):
         """ Find base path of the general report TeX document
@@ -72,7 +76,7 @@ class ReportGenerator(object):
         fast_response/latex/report_general.tex
         """
         base = os.path.dirname(fast_response.__file__)
-        return os.path.join(base, 'latex/report_general.tex')
+        return os.path.join(base, self._base_tex_location)
 
     def write_table(self, file, name, header, table, prefix=""):
         """
@@ -254,7 +258,7 @@ class ReportGenerator(object):
         f.write(r"\newcommand{"+"\\"+name+"}{"+
                 command+"}\n")
 
-    def generate_report(self):
+    def generate_base_report(self):
         """Generate the report! This function does most of the heavy lifting.
         Starts making the source LaTeX file (named r.tex), queries runs,
         makes detector status plots, includes all plots for the analysis,
@@ -302,15 +306,9 @@ class ReportGenerator(object):
         s = self.source
 
         dataset = Datasets[self.analysis._dataset]
-        # Make rate plots and put them in analysis directory
-        make_rate_plots(
-            self.time_window,
-            self.run_table,
-            self.query_events,
-            self.dirname,
-            season=self.stream)
+       
 
-        with open(report_fname, 'wt') as f:
+        with open(self.report_fname, 'wt') as f:
 
             d1 = s["start_iso"].split()[0]
             d2 = s["stop_iso"].split()[0]
@@ -325,39 +323,7 @@ class ReportGenerator(object):
                                   ('reportdate', datetime.date.today().strftime("%Y-%m-%d")),
                                   ('obsdate', obsdate)]:
                 self.make_new_command(f, name, command)
-
             for plot_name, plot_path in self._figure_list:
-                f.write(
-                    r"\newcommand{"+"\\"+plot_name+"}{"+ "\\includegraphics[width=0.8\\textwidth]" +
-                    "{" + self.dirname+"/"+
-                    plot_path + "}" +
-                    "}\n"
-                )
-
-            if self.source["stop_mjd"] > 60276.86875:
-                muonfilter_str = "MuonFilter_23_plot.png"
-                l2filter_str="OnlineL2Filter_23_plot.png"
-            else: 
-                muonfilter_str="MuonFilter_13_plot.png"
-                l2filter_str="OnlineL2Filter_17_plot.png"
-
-            for plot_name, plot_path in [("gfurate", "GFU_rate_plot.png"),
-                                         ('skymap', self.analysisid + "unblinded_skymap.png"),
-                                         ('skymapzoom', self.analysisid + "unblinded_skymap_zoom.png"),
-                                         ('limitdNdE', "central_90_dNdE.png"),
-                                         ('muonfilter', muonfilter_str),
-                                         ("Lfilter", l2filter_str),
-                                         ("badnessplot", "badness_plot.png"),
-                                         ("multiplicity", "IN_ICE_SIMPLE_MULTIPLICITY_plot.png")]:
-                if os.path.isfile(self.dirname + '/' + plot_path):
-                    f.write(
-                        r"\newcommand{"+"\\"+plot_name+"}{"+ self.dirname+"/"+
-                        plot_path +
-                        "}\n"
-                    )
-
-            for plot_name, plot_path, else_message in [('tsd', 'TS_distribution.png', 'No background TS distribution'),
-                                                       ('upperlim', 'upper_limit_distribution.png', "No upper limit calculation")]:
                 if os.path.isfile(self.dirname + '/' + plot_path):
                     f.write(
                         r"\newcommand{"+"\\"+plot_name+"}{"+ "\\includegraphics[width=0.8\\textwidth]" +
@@ -365,13 +331,8 @@ class ReportGenerator(object):
                         plot_path + "}" +
                         "}\n"
                     )
-                else:
-                    f.write(
-                        r"\newcommand{"+"\\"+plot_name+"}{"+ 
-                            else_message + 
-                        "}\n"
-                    )
-
+    
+        
             if self.source_type == "PS":
                 location_string = f'{np.rad2deg(self.analysis.ra):.2f}, {np.rad2deg(self.analysis.dec):+.2f}'
                 location_entry = "Source location (deg.)"
@@ -426,7 +387,6 @@ class ReportGenerator(object):
                 ["Run","Start Time","Stop Time","Duration","OK","Livetime"],
                 r1
             )
-
             if 'status' in self.run_table[0]:
                 for run in self.run_table:
                     r2.append((
@@ -437,7 +397,7 @@ class ReportGenerator(object):
                         f'\\textcolor{{{runStatusColors[run["OK"]]}}}{{{run["run_mode"]}}}',
                         f'\\textcolor{{{runStatusColors[run["OK"]]}}}{{{run["OK"]}}}',
                         f'\\textcolor{{{runStatusColors[run["OK"]]}}}{{{run["gfu_counts"]}}}',
-                               ))
+                                ))
                 self.write_table(
                     f,
                     "runstatustable",
@@ -449,7 +409,7 @@ class ReportGenerator(object):
 
             f.write(r"\newcommand{\livetime}{"+'{:0,.1f}'.format(livetime)+"}\n" + 
                     r"\newcommand{\goodLivetime}{"+'{:0,.1f}'.format(goodLivetime)+"}\n")
-
+            
             if self.ontime['type']=='database':
                 self.write_table(
                     f, "ontimetable", [], [
@@ -460,6 +420,72 @@ class ReportGenerator(object):
                         ("Stop Time", self.ontime['time_stop']),
                     ]
                 )
+    def analysis_report_generation(self):
+        """ This function generates information not included in the base report when generating
+        the full analysis report. 
+        
+        This includes: 
+        * Data quality and rate plots,
+        * TS and upper limit distributions,
+        * Coincident event tables
+        * Analysis result tables
+        when they include different information
+        """
+
+        report_fname = self.report_fname 
+        make_rate_plots(
+            self.time_window,
+            self.run_table,
+            self.query_events,
+            self.dirname,
+            season=self.stream)
+
+        with open(report_fname, 'at') as f:
+            if self.source["stop_mjd"] > 60276.86875:
+                muonfilter_str = "MuonFilter_23_plot.png"
+                l2filter_str="OnlineL2Filter_23_plot.png"
+            else: 
+                muonfilter_str="MuonFilter_13_plot.png"
+                l2filter_str="OnlineL2Filter_17_plot.png"
+            for plot_name, plot_path in [("gfurate", "GFU_rate_plot.png"),
+                                         ('skymap', self.analysisid + "unblinded_skymap.png"),
+                                         ('skymapzoom', self.analysisid + "unblinded_skymap_zoom.png"),
+                                         ('limitdNdE', "central_90_dNdE.png"),
+                                         ('muonfilter', muonfilter_str),
+                                         ("Lfilter", l2filter_str),
+                                         ("badnessplot", "badness_plot.png"),
+                                         ("multiplicity", "IN_ICE_SIMPLE_MULTIPLICITY_plot.png")]:
+                if os.path.isfile(self.dirname + '/' + plot_path):
+                    f.write(
+                        r"\newcommand{"+"\\"+plot_name+"}{"+ self.dirname+"/"+
+                        plot_path +
+                        "}\n"
+                    )
+
+            for plot_name, plot_path, else_message in [('tsd', 'TS_distribution.png', 'No background TS distribution'),
+                                                       ('upperlim', 'upper_limit_distribution.png', "No upper limit calculation")]:
+                if os.path.isfile(self.dirname + '/' + plot_path):
+                    f.write(
+                        r"\newcommand{"+"\\"+plot_name+"}{"+ "\\includegraphics[width=0.8\\textwidth]" +
+                        "{" + self.dirname+"/"+
+                        plot_path + "}" +
+                        "}\n"
+                    )
+                else:
+                    f.write(
+                        r"\newcommand{"+"\\"+plot_name+"}{"+ 
+                            else_message + 
+                        "}\n"
+                    )
+
+            if self.source_type == "PS":
+                location_string = f'{np.rad2deg(self.analysis.ra):.2f}, {np.rad2deg(self.analysis.dec):+.2f}'
+                location_entry = "Source location (deg.)"
+            else:
+                location_string = f'{self.analysis.skymap_path}'
+                location_entry = "Skymap path"
+
+
 
             self.make_coinc_events_table(f)
             
@@ -496,12 +522,21 @@ class ReportGenerator(object):
                      ("$p-value$","{:1.4f}".format(self.analysis.p))]
                 )
 
+    def generate_report(self):
+        """Generate the report! This function does most of the heavy lifting.
+        Starts making the source LaTeX file (named r.tex), queries runs,
+        makes detector status plots, includes all plots for the analysis,
+        makes all tables for analysis parameters, runs, events, etc.
+        """
+        self.generate_base_report()
+        self.analysis_report_generation()
+
     def make_pdf(self):
         """Makes the PDF compiled version of the LaTeX report
         using pdflatex, and saves to the analysis folder
         """
         # symlink main report tex file
-        reportfname = self.analysisid + "_report.tex"
+        reportfname = self.analysisid + self._tex_outputname
         reportpath = os.path.join(self.dirname, reportfname)
         reportsrc = self.get_report_source()
         
@@ -515,7 +550,7 @@ class ReportGenerator(object):
         subprocess.call(
             ['pdflatex', '-interaction=batchmode',
              '-output-directory=%s' % self.dirname,
-             self.dirname + '/' + self.analysisid + "_report.tex"],
+             self.dirname + '/' + self.analysisid + self._tex_outputname],
             #cwd=self.dirname,
             env = env,
         )
@@ -558,3 +593,36 @@ class AlertReport(ReportGenerator):
         """
         base = os.path.dirname(fast_response.__file__)
         return os.path.join(base, 'latex/report_alert.tex')
+
+class PosteriorReportGenerator(ReportGenerator):
+    r"""
+    Generate a posterior report from a FastResponseAnalysis object
+    """
+
+    def __init__(self, analysis):
+        super().__init__(analysis)
+        self.report_fname = os.path.join(self.dirname, "r_posterior.tex") 
+        self._tex_outputname="_posterior_report.tex"
+        self._base_tex_location= 'latex/posterior_report_general.tex'
+
+    def generate_report(self):
+        """ For a posterior reporter, generate_report and generate_posterior_report should be synonyms
+        """
+        self.generate_base_report()
+
+
+
+class FastResponsePosteriorReport(PosteriorReportGenerator):
+    """Generates a general FastResponse Report for a point source.
+    Includes additional plots of the 1D LLH ns scan
+    """
+    def __init__(self, analysis):
+        super().__init__(analysis)
+        self._figure_list = [
+            ('PriorSkymap', self.analysisid +"_PriorSkymap.png"),
+            ('PosteriorSkymap', self.analysisid +"_PosteriorMap.png"),
+            ('PosteriorSkymapZoom',self.analysisid +"_PosteriorMapZoomed.png"),
+            ('NsProfilePlot',self.analysisid +"_nsProfilePlot.png"),
+            ("PosteriorSkymapZoomWNeutrinos",self.analysisid +"_PosteriorMapZoomedLog.png")
+    ]
+

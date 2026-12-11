@@ -8,19 +8,25 @@ from abc import abstractmethod
 import os, sys, time, subprocess
 import pickle, dateutil.parser, logging, warnings
 import glob
+from collections import Counter
 
 import h5py
-import healpy                 as hp
-import numpy                  as np
-import seaborn                as sns
-import matplotlib             as mpl
-import matplotlib.pyplot      as plt
-import numpy.lib.recfunctions as rf
-from astropy.time           import Time
-from scipy.special          import erfinv
+import healpy as hp
+import numpy as np
+from numpy.lib import recfunctions as rf
+import seaborn as sns
+import matplotlib as mpl
+import matplotlib.pyplot as plt
+import copy
+from astropy.time import Time
+import astropy.io.fits as fits
+from multiprocessing.dummy import Pool
 from scipy                  import sparse
-from matplotlib.lines       import Line2D
 
+from scipy.special import erfinv, logsumexp
+import scipy.stats as spstats
+from matplotlib.lines import Line2D
+from matplotlib.text import Text
 from skylab.datasets import Datasets
 from skylab.llh_models import EnergyLLH
 from skylab.priors import SpatialPrior
@@ -29,19 +35,27 @@ from skylab.ps_llh import PointSourceLLH
 from skylab.ps_injector import PriorInjector
 from skylab.spectral_models import PowerLaw
 from skylab.temporal_models import BoxProfile, TemporalModel
-# import meander
 
 from . import web_utils
 from . import sensitivity_utils
 from . import plotting_utils
-from .reports import FastResponseReport
+from .reports import FastResponseReport, FastResponsePosteriorReport
 
-mpl.use('agg')
-current_palette = sns.color_palette('colorblind', 10)
+mpl.rcParams["text.usetex"] = False
+mpl.use("agg")
+import re
+from matplotlib import mathtext
+
+_orig_parse = mathtext.MathTextParser.parse
+mathtext.MathTextParser.parse = lambda self, s, *a, **k: _orig_parse(
+    self, re.sub(r"\\[Bb]ig{1,2}[lrm]?(?![a-zA-Z])", "", s), *a, **k
+)
+current_palette = sns.color_palette("colorblind", 10)
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.WARNING)
 warnings.simplefilter("ignore", UserWarning)
 warnings.simplefilter("ignore", RuntimeWarning)
+
 
 
 class FastResponseAnalysis:
@@ -51,10 +65,11 @@ class FastResponseAnalysis:
     localization
     """
 
+
     _dataset = None
     _fix_index = True
     _float_index = not _fix_index
-    _index_range = [1.0, 4.0]
+    _index_range = [1.00, 4.00]
     _index = 2.0
     _floor = np.radians(0.2) # applied to the dataset at load time
     _verbose = True
@@ -147,10 +162,12 @@ class FastResponseAnalysis:
         self.save_output = save
 
         if os.path.isdir(self.analysispath) and self.save_output:
-            print("Directory {} already exists. Deleting it ...".format(
-                self.analysispath))
-            subprocess.call(['rm', '-r', self.analysispath])
-            subprocess.call(['mkdir', self.analysispath])
+            print(
+                "Directory {} already exists. Deleting it ...".format(self.analysispath)
+            )
+            subprocess.call(["rm", "-r", self.analysispath])
+            subprocess.call(["mkdir", self.analysispath])
+            # sys.exit()
         elif self.save_output:
             os.makedirs(self.analysispath, exist_ok=True) # create parent dir's if needed
 
@@ -523,7 +540,7 @@ class FastResponseAnalysis:
         return p
 
     @abstractmethod
-    def find_coincident_events(self):
+    def find_coincident_events(self, custom_events=None):
         pass
 
     @abstractmethod
@@ -665,8 +682,14 @@ class FastResponseAnalysis:
             print("Results successfully saved")
             return self.save_items
 
-    def plot_ontime(self, plot_zoom=True, with_contour=False, contour_files=None, label_events=False):
-        r"""Plots ontime events on the full skymap and a 
+    def plot_ontime(
+        self,
+        plot_zoom=True, with_contour=False,
+        contour_files=None,
+        label_events=False,
+        custom_events=None,
+    ):
+        r"""Plots ontime events on the full skymap and a
         zoomed in version near the scan best-fit
 
         Parameters
@@ -681,20 +704,27 @@ class FastResponseAnalysis:
         """
         if plot_zoom:
             try:
-                self.plot_skymap_zoom(with_contour=with_contour, contour_files=contour_files)
+                self.plot_skymap_zoom(
+                with_contour=with_contour,
+                contour_files=contour_files,
+                custom_events=custom_events,
+            )
             except Exception as e:
-                print(f'Failed to make skymap zoom plot: {e}')
+                print(f"Failed to make skymap zoom plot: {e}", e)
 
         try:
             self.plot_skymap(
                 with_contour=with_contour,
                 contour_files=contour_files,
                 label_events=label_events,
+                custom_events=custom_events,
             )
         except Exception as e:
             print("Failed to make FULL skymap plot")
 
-    def plot_skymap_zoom(self, with_contour=False, contour_files=None, reso=3.):
+    def plot_skymap_zoom(
+        self, with_contour=False, contour_files=None, custom_events=None
+    , reso=3.):
         r"""Make a zoomed in portion of a skymap with
         all ontime neutrino events within a certain range
         Outputs a plot (in png and pdf formats) to the analysis path
@@ -711,8 +741,11 @@ class FastResponseAnalysis:
         """
         
         events = self.llh_exp # single array spanning all datasets
-        events = events[(events['time'] < self.stop) & (events['time'] > self.start)]
-
+        events = events[(events["time"] < self.stop) & (events["time"] > self.start)]
+        if custom_events is not None:
+            events = np.concatenate(
+                [events, np.atleast_1d(custom_events).astype(self.llh.exp.dtype)]
+            )
         col_num = 5000
         seq_palette = sns.color_palette("icefire", col_num)
         lscmap = mpl.colors.ListedColormap(seq_palette)
@@ -746,17 +779,10 @@ class FastResponseAnalysis:
                 msk = events["run"] == int(self.skipped[0][0])
                 msk *= events["event"] == int(self.skipped[0][1])
                 plotting_utils.plot_events(
-                    self.skipped_event["dec"],
-                    self.skipped_event["ra"],
-                    self.skipped_event["sigma"] * self._angScale,
-                    ra,
-                    dec,
-                    2 * 6,
-                    sigma_scale=1.0,
-                    constant_sigma=False,
-                    same_marker=True,
-                    energy_size=True,
-                    col="grey",
+                    np.array(self.skipped_event["dec"]),
+                    np.array(self.skipped_event["ra"]),
+                    np.array(self.skipped_event["sigma"]) * self._angScale,
+                    col=["grey"],
                     with_dash=True,
                 )
                 events = events[~msk]
@@ -764,27 +790,21 @@ class FastResponseAnalysis:
             except:
                 print(f"Removed event not in on-time data from {self.datasets}")
 
-        if (self.stop - self.start) <= 21.:
-            sigma_scale = 1.0
+        if (self.stop - self.start) <= 21.0:
+            plotting_utils.plot_events(
+                events["dec"],
+                events["ra"],
+                events["sigma"] * self._angScale,
+                col=cols,
+            )
         else:
-            #Long time windows means don't plot contours
-            sigma_scale = None
-        
-
-        for enum in np.unique(events['enum']): # not adding pandas as dependency
-            mask = events['enum'] == enum
-            _events = events[mask]
-            _style = plotting_utils.skymap_style[enum]
-            _cols = cols[mask]
-            if self._verbose:
-                print(f'Found {_events.size} on-time events from {self.datasets[enum]}')
-            plotting_utils.plot_events(_events['dec'], _events['ra'], _events['sigma']*self._angScale,
-                ra, dec, 2*6, # this reso positional arg is not used
-                sigma_scale=sigma_scale, # contours if short window
-                constant_sigma=False, same_marker=True, energy_size=True,
-                col = _cols,
-                kw_style=plotting_utils.skymap_style[enum],
-                )
+            # Long time windows means don't plot contours
+            plotting_utils.plot_events(
+                events["dec"],
+                events["ra"],
+                events["sigma"] * self._angScale,
+                col=cols,
+            )
 
         if contour_files is not None:
             cont_ls = ["solid", "dashed"]
@@ -793,12 +813,22 @@ class FastResponseAnalysis:
                 cont = np.loadtxt(c_file, skiprows=1)
                 cont_ra = cont.T[0]
                 cont_dec = cont.T[1]
-                cont_label = r'Millipede 50\%, 90\% (160427A syst.)' if self._llh_map else r'Skymap 50\%, 90\%'
-                label = cont_label if contour_counter == 0 else ''
-                
-                hp.projplot(np.pi/2. - cont_dec, cont_ra, linewidth=3., 
-                    color='k', linestyle=cont_ls[contour_counter], coord='C', 
-                    label=label)
+                cont_label = (
+                    "Millipede 50\%, 90\% (160427A syst.)"
+                    if self._llh_map
+                    else "Skymap 50\%, 90\%"
+                )
+                label = cont_label if contour_counter == 0 else ""
+
+                hp.projplot(
+                    np.pi / 2.0 - cont_dec,
+                    cont_ra,
+                    linewidth=3.0,
+                    color="k",
+                    linestyle=cont_ls[contour_counter],
+                    coord="C",
+                    label=label,
+                )
                 contour_counter += 1
 
         if with_contour:
@@ -815,7 +845,6 @@ class FastResponseAnalysis:
 
         plt.legend(loc=2, ncol=1, mode="expand", fontsize=18.5, framealpha=0.95)
         plotting_utils.plot_color_bar(
-            range=[0, 6],
             cmap=lscmap,
             col_label=r"IceCube Event Time",
             offset=-50,
@@ -832,10 +861,15 @@ class FastResponseAnalysis:
         )
         plt.close()
 
-    def plot_skymap(self, with_contour=False, contour_files=None, label_events=False,
-                    labels=['GFU Event'], distinct_colorbars=False,
+    def plot_skymap(
+        self,
+        with_contour=False,
+        contour_files=None,
+        label_events=False,
+        custom_events=None,
+        labels=['GFU Event'], distinct_colorbars=False,
                     ):
-        r""" Make skymap with event localization and all
+        r"""Make skymap with event localization and all
         neutrino events on the sky within the given time window
         Outputs a plot in png format to the analysis path
 
@@ -854,7 +888,19 @@ class FastResponseAnalysis:
         """
 
         events = self.llh_exp
+        if custom_events is not None:
+            events = self.unify_exp_array(np.copy(custom_events))
         events = events[(events['time'] < self.stop) & (events['time'] > self.start)]
+
+        col_num = 5000
+        seq_palette = sns.color_palette("icefire", col_num)
+        lscmap = mpl.colors.ListedColormap(seq_palette)
+
+        rel_t = np.array(
+            (events["time"] - self.start) * col_num / (self.stop - self.start),
+            dtype=int,
+        )
+        cols = [seq_palette[j] for j in rel_t]
 
         # Set color map and plot skymap
         pdf_palette = sns.color_palette("Blues", 500)
@@ -878,7 +924,7 @@ class FastResponseAnalysis:
         try:
             hp.mollview(
                 skymap, coord="C", cmap=cmap, rot=180, cbar=moll_cbar
-            ) 
+            )  
         except Exception as e:
             if min_val < 1.0e-16:
                 # for some reason, sometimes have an underflow issue here
@@ -930,19 +976,31 @@ class FastResponseAnalysis:
         
         if label_events:
             for j in range(len(theta)):
-                hp.projtext(theta[j], phi[j]-0.11, '{}'.format(j+1), color='red', fontsize=18, zorder=6)
-        
-        if (self.stop - self.start) <= 0.5:        #Only plot contours if less than 2 days
-            for i in range(events['ra'].size):
-                _enum = events['enum'][i]
-                _style = plotting_utils.skymap_style[_enum]
-                _col = tcmap(events['time'][i], _enum)[0]
-                my_contour = plotting_utils.contour(events['ra'][i], 
-                                    events['dec'][i],sigma_90[i], self._nside)
-                hp.projplot(my_contour[0], my_contour[1], linewidth=2., 
-                                    color=_col, linestyle=_style['linestyle'],
-                                    coord='C', zorder=5)
-    
+                hp.projtext(
+                    theta[j],
+                    phi[j] - 0.11,
+                    "{}".format(j + 1),
+                    color="red",
+                    fontsize=18,
+                    zorder=6,
+                )
+        handles.append(Line2D([0], [0], marker="x", ls="None", label="GFU Event"))
+
+        if (self.stop - self.start) <= 0.5:  # Only plot contours if less than 2 days
+            for i in range(events["ra"].size):
+                my_contour = plotting_utils.compute_ang_err(
+                    events["ra"][i], events["dec"][i], sigma_90[i]
+                )
+                hp.projplot(
+                    my_contour[0],
+                    my_contour[1],
+                    linewidth=2.0,
+                    color=cols[i],
+                    linestyle="solid",
+                    coord="C",
+                    zorder=5,
+                )
+
         if self.skymap is None:
             label_str = self.name.replace('_', ' ')
             src_theta = np.pi/2. - self.dec
@@ -974,17 +1032,20 @@ class FastResponseAnalysis:
             ### plot 90% containment contour of PDF
             levels = [0.9]
             theta, phi = plotting_utils.plot_contours(levels, probs)
-            hp.projplot(theta[0], phi[0], linewidth=2., c='k', label=r'Skymap (90\% cont.)')
-            handles.append(Line2D([0], [0], lw=2, c='k', label=r"Skymap (90\% cont.)"))
+            hp.projplot(
+                theta[0], phi[0], linewidth=2.0, c="k", label="Skymap (90\% cont.)"
+            )
+            handles.append(Line2D([0], [0], lw=2, c="k", label=r"Skymap (90\% cont.)"))
             for i in range(1, len(theta)):
-                hp.projplot(theta[i], phi[i], linewidth=2., c='k')
-        
-        
-        leg = plt.legend(loc=(0, 1.05), handles=handles, ncols=1 + len(labels), title=self.name.replace('_', ' '))
-        leg._legend_box.align = "left" # plt.legend(alignment="left") only since MPL 3.6
+                hp.projplot(theta[i], phi[i], linewidth=2.0, c="k")
 
-        try: 
-            plt.savefig(self.analysispath + '/' + self.analysisid + 'unblinded_skymap.png',bbox_inches='tight')
+        plt.title(self.name.replace("_", " "))
+        plt.legend(loc=1, handles=handles)
+        try:
+            plt.savefig(
+                self.analysispath + "/" + self.analysisid + "unblinded_skymap.png",
+                bbox_inches="tight",
+            )
         except:
             plt.title("Fast Response Skymap")
             plt.savefig(
@@ -999,6 +1060,15 @@ class FastResponseAnalysis:
         Makes full report and outputs as pdf
         """
         report = FastResponseReport(self)
+        report.generate_report()
+        report.make_pdf()
+
+    def generate_posterior_report(self):
+        r"""Generates report using class attributes
+        and the ReportGenerator Class
+        Makes full report and outputs as pdf
+        """
+        report = FastResponsePosteriorReport(self)
         report.generate_report()
         report.make_pdf()
 
@@ -1032,13 +1102,22 @@ class PriorFollowup(FastResponseAnalysis):
 
         logger.debug('PriorFollowup.__init__')
 
-        super().__init__(name, tstart, tstop, skipped=skipped, seed=seed,
-                       outdir=outdir, save=save, extension=extension)
-        
+        super().__init__(
+            name,
+            tstart,
+            tstop,
+            skipped=skipped,
+            seed=seed,
+            outdir=outdir,
+            save=save,
+            extension=extension,
+        )
+
         self.skymap_path = skymap_path
         try:
             skymap, skymap_header = hp.read_map(skymap_path, h=True, verbose=False)
             self.skymap_header = skymap_header
+
         except (TypeError, OSError):
             hdf_data = h5py.File(skymap_path, "r")
             probs = hdf_data["PROBDENSITY"][()]
@@ -1233,7 +1312,7 @@ class PriorFollowup(FastResponseAnalysis):
         else:
             raise ValueError(f"Could not load {ntrials} precomputed trials, only have {self.tsd.size}")
 
-    def find_coincident_events(self, print_events=False):
+    def find_coincident_events(self, custom_events=None, print_events=False):
         r"""Find coincident events for a skymap
         based analysis. These are ontime events that are also in the
         90% contour of the skymap
@@ -1280,6 +1359,15 @@ class PriorFollowup(FastResponseAnalysis):
             coincident_events = []
         else:
             coincident_events = []
+            if custom_events is not None:
+                for ev in custom_events:
+                    coincident_events.append({})
+                    coincident_events[-1]["delta_psi"] = -1
+                    coincident_events[-1]["spatial_w"] = -1
+                    coincident_events[-1]["energy_w"] = -1
+                    coincident_events[-1]['in_contour'] = True
+                    for key in ["run", "event", "ra", "dec", "sigma", "logE", "time"]:
+                        coincident_events[-1][key] = ev[key]
             for ev in events:
                 coincident_events.append({})
                 for key in ["run", "event", "ra", "dec", "sigma", "logE", "time"]:
@@ -1290,11 +1378,15 @@ class PriorFollowup(FastResponseAnalysis):
                 coincident_events[-1]["in_contour"] = True
         self.coincident_events = coincident_events
         self.save_items["coincident_events"] = coincident_events
-
-    def unblind_TS(self):
-        r""" Unblind TS, either sky scan for spatial prior,
+    def unblind_TS(self, custom_events=None):
+        r"""Unblind TS, either sky scan for spatial prior,
         or just at one location for a point source
-        
+
+        Parameters
+        -----------
+        custom_events: array
+            specific events for use in scan 
+
         Returns
         -----------
         ts: float
@@ -1312,35 +1404,40 @@ class PriorFollowup(FastResponseAnalysis):
         )
         pixels = np.arange(len(self.skymap))
         t1 = time.time()
+        if custom_events is not None:
+            print("WARNING: Injected events passed to unblind_ts. Make sure this is intended!")
         print("Starting scan")
-        logger.debug(f"with nside={self.nside}, nsigma={self._pixel_scan_nsigma}, containment={self._containment}")
         val = self.llh.scan(
-            0.0,0.0, scramble=False, spatial_prior=spatial_prior,
-            time_mask = [self.duration/2., self.centertime],
-            pixel_scan=[self.nside, self._pixel_scan_nsigma]
+            0.0,
+            0.0,
+            scramble=False,
+            spatial_prior=spatial_prior,
+            time_mask=[self.duration / 2.0, self.centertime],
+            pixel_scan=[self.nside, self._pixel_scan_nsigma],
+            inject=custom_events,
         )
         self.ts_scan = val
         t2 = time.time()
-        print("finished scan, took {} s".format(t2-t1))
+        print("finished scan, took {} s".format(t2 - t1))
         if val.size > 0:
             ts = val['TS_spatial_prior_0'].max()
             max_prior = np.argmax(val['TS_spatial_prior_0'])
             ns = val['nsignal'][max_prior]
             if self._float_index:
-                gamma_fit = val["gamma"][max_prior]
+                gamma_fit = val['gamma'][max_prior]
             else:
                 gamma_fit = np.nan
             if ts != 0.0:
-                self.skymap_fit_ra = val["ra"][max_prior]
-                self.skymap_fit_dec = val["dec"][max_prior]
+                self.skymap_fit_ra = val['ra'][max_prior]
+                self.skymap_fit_dec = val['dec'][max_prior]
             else:
                 max_pix = np.argmax(self.skymap)
                 theta, phi = hp.pix2ang(self.nside, max_pix)
-                dec = np.pi / 2.0 - theta
+                dec = np.pi/2. - theta
                 self.skymap_fit_ra = phi
                 self.skymap_fit_dec = dec
             self.scanned_pixels = hp.ang2pix(
-                self.nside, np.pi / 2.0 - val["dec"], val["ra"]
+                self.nside, np.pi/2. - val['dec'], val['ra']
             )
         else:
             coincidence_str = "on-time"
@@ -1356,7 +1453,7 @@ class PriorFollowup(FastResponseAnalysis):
                 gamma_fit = np.nan
             max_pix = np.argmax(self.skymap)
             theta, phi = hp.pix2ang(self.nside, max_pix)
-            dec = np.pi / 2.0 - theta
+            dec = np.pi/2. - theta
             self.skymap_fit_ra = phi
             self.skymap_fit_dec = dec
             self.scanned_pixels = None
@@ -1365,23 +1462,459 @@ class PriorFollowup(FastResponseAnalysis):
         self.ts, self.ns = ts, ns
         if self._float_index:
             self.gamma = gamma_fit
-            self.save_items["gamma"] = gamma_fit
-            print(f"gamma = {gamma_fit}")
-        print("\n\n")
-        self.save_items["ts"] = ts
-        self.save_items["ns"] = ns
-        self.save_items["fit_ra"] = self.skymap_fit_ra
-        self.save_items["fit_dec"] = self.skymap_fit_dec
+            self.save_items['gamma'] = gamma_fit
+            print(f'gamma = {gamma_fit}')
+        print('\n\n')
+        self.save_items['ts'] = ts
+        self.save_items['ns'] = ns
+        self.save_items['fit_ra'] = self.skymap_fit_ra
+        self.save_items['fit_dec'] = self.skymap_fit_dec
         if self._float_index:
             return ts, ns, gamma_fit
         else:
             return ts, ns
+    def get_events_to_inject(self, ninj=0):
+        """
+        Returns a sample of ninj (no poisson fluctuations) events from the injector
+        """
+        ni, sample, src_ra, src_dec = self.inj.sample(
+            ninj, poisson=False, return_position=True
+        )
+        return sample
+
+    def plot_prior_zoom(self,central_point=None,plotting_location="", format=True):
+        r"""
+        Generates a zoomed in skymap plot around the best fit location from the maximum likelihood analysis
+
+        Parameters
+        ----------------
+        central_point: (float, float):
+            position of where to center the plot in radians
+        plotting_location: string
+            location to output plots
+        format: boolean
+            whether to format the skymap
+        """
+        # Format the skymap if told to format (usually formatted at construction so shouldn't change anything)
+        if(plotting_location==""):
+            plotting_location=self.analysispath + '/'
+        if format:
+            skymap = self.format_skymap(self.skymap)
+        else:
+            skymap = self.skymap
+        if(central_point is None and (self.skymap_fit_ra is None or self.skymap_fit_dec is None)):
+            raise Exception("In plotting zoomed prior, no central point or fit location was available")
+        elif(central_point is None):
+            central_point=(np.degrees(self.skymap_fit_ra), np.degrees(self.skymap_fit_dec))
+        else:
+            central_point=(np.degrees(central_point[0]),np.degrees(central_point[1]))
+        # Plot the prior skymap
+        fig, ax = plt.subplots(1, 1, figsize=(10, 10))
+        plt.sca(ax)
+        reso = 0.1
+        size_zoom_in_degs = 10
+        nPix_zoom = size_zoom_in_degs / reso * 60
+        hp.visufunc.gnomview(
+            map=np.log10(skymap),
+            hold=True,
+            title="Prior Skymap",
+            rot=(central_point[0],central_point[1], 0),
+            xsize=nPix_zoom,
+            ysize=nPix_zoom,
+            reso=reso,
+            bgcolor="white",
+            badcolor="white",
+            margins=(0.02, 0.02, 0.05, 0),
+            notext=True,
+            cbar=False,
+        )
+
+        hp.graticule(verbose=True)
+        plotting_utils.plot_labels(
+            np.radians(central_point[1]),
+            np.radians(central_point[0]),
+            reso,
+            nPix=nPix_zoom,
+            label_scale=0.97,
+          
+        )
+
+        ax = plt.gca()
+        text_objs = ax.findobj(lambda artist: isinstance(artist, Text))
+        for obj in text_objs:
+            obj.set_fontsize(30)
+        plotting_utils.plot_color_bar(
+            range=[0, np.nanmax(self.skymap)],
+            cmap="viridis",
+            col_label=r"Skymap Prior PDF",
+            offset=0,
+            labels=[
+                0,
+                "{0:.2e}".format(np.nanmax(self.skymap) / 2),
+                "{0:.2e}".format(np.nanmax(self.skymap)),
+            ],
+            loc=[0.86, 0.2, 0.03, 0.6],
+            ticks=[0, np.nanmax(self.skymap) / 2, np.nanmax(self.skymap)],
+
+        )
+
+        theta, phi = plotting_utils.plot_contours([0.9], self.skymap)
+        hp.projplot(theta[0], phi[0], linewidth=2.0, c="k")
+        for i in range(1, len(theta)):
+            hp.projplot(theta[i], phi[i], linewidth=2.0, c="k", label=None)
+
+        name = "PriorSkymap"
+        if not format:
+            name += "Unformatted"
+        plt.savefig(os.path.join(plotting_location, f"{self.analysisid}_{name}.png"),bbox_inches="tight")
+
+    def make_posterior_fits(self):
+        r"""
+        Save the posterior skymap as a fits
+        Internal function for make_posterior_skymap
+        """
+
+        extra_header = [
+            ("index", self.index),
+            # ('energy_range', ),
+            # ('ns_range', ),
+            ("Sender", "IceCube Collaboration"),
+            ("TRIGGER_EVENT", self.name),
+            ("startmjd", self.start),
+            ("stopmjd", self.stop),
+        ]
+        # startmjd, stopmjd,
+        hp.write_map(
+            os.path.join(self.analysispath, self.analysisid + "posterior_skymap.fits"),
+            m=self.PosteriorSkymap,
+            extra_header=extra_header,
+            partial=True,
+        )
+
+    def flux_to_avg_ns(self, flux):
+        """
+        Wrapper to derive the conversion from flux to average ns for a skymap
+        """
+        if self.inj is None:
+            self.initialize_injector()
+        return self.inj.flux2mu(flux)
+
+    def flux_to_ns_dec_dependent(self, flux, dec):
+        r"""
+        Compute the conversion between a flux at declination dec to ns. Takes an array of 
+        fluxes and an array of declinations and returns the expected ns
+
+        flux: float array
+        dec: float array
+        """
+        mean_signal = self.flux_to_avg_ns(flux)
+        acceptance_weights = self.inj.relative_signal_acceptance(np.sin(dec))
+        num = [
+            np.array(
+                np.around(w * mean_signal / float(self.prior.nprior)), dtype=np.int
+            ).tolist()
+            for w in acceptance_weights
+        ]
+        num_sum = np.sum(num, dtype=int)
+        return num_sum
+
+    def make_posterior_map(
+        self,
+        flux_to_test=[1, 2, 3, 4, 5],
+        prior_func=lambda ns, gamma, ra, dec: 1,
+        plotting_location="",
+        custom_events=None,
+        use_flux=False,
+        scan_nsigma=None
+    ):
+        r"""
+        Creates a posterior map for a prior skymap analysis. This is a bayesian posterior 
+        for the localization integrated over the "nuisance" physics parameter. A prior 
+        must be given over those physics parameters through the prior_func
+
+        Parameters
+        ----------------
+        flux_to_test: list of floats
+        prior_func:function
+            A function that defines the prior on the physical hypothesis f(ns, gamma, ra, dec)
+            As currently implemented,the llh will have a gamma that constant set by the self.index
+            Prior flat in ns and spatially by default.
+        plotting_location: string
+            Location to pleace the plor the
+        custom events: array
+            Custom event to injecte
+        use_flux: boolean
+            determines whether flux_to_test is treated as ns or flux
+            If true, determine the ns by multiplying by a declination/index dependent flux to ns factor
+        scan_nsigma: float
+            Number of sigma from center of each neutrino to scan. You might want this to be larger than
+            the number used in the default
+        
+        ----------------
+        """
+        # Posterior Approach
+        # We want a function P(RA, DEC | X) where X is the neutrino data
+        # Compute the entire likelihood space P(X | RA, DEC, ns, gamma)
+        # Apply Bayes rule, marginalize over nuisance parameters to get P(RA, DEC | X)
+        assert self._fix_index, "Must fix index for posterior scan"
+        if(plotting_location==""):
+            plotting_location=f.analysispath + '/'
+
+        if(scan_nsigma is None):
+            scan_nsigma=self._pixel_scan_nsigma
+        print("Starting Posterior Calc")
+        t1 = time.time()
+        val = None
+        skymap = self.skymap
+
+        spatial_prior = SpatialPrior(
+            skymap, containment=self._containment, allow_neg=True
+        )
+
+        nside = self.nside
+        theta, phi = hp.pix2ang(nside, np.arange(hp.nside2npix(nside)))
+        decs_list = np.pi / 2 - theta
+
+        test_flux = 1e-17
+        if use_flux:
+            mean_flux_arr = flux_to_test
+            ns_per_flux_arr = [
+                self.flux_to_ns_dec_dependent(test_flux, d) / test_flux for d in decs_list
+            ]
+        else:
+            # work in uniform ns
+            mean_flux_arr = flux_to_test
+            ns_per_flux_arr = [1] * 12 * pow(nside, 2)
+
+        def _run_scan_posterior(fluxT):
+            # Helper function to parallelize scans
+            return self.llh.scan(
+                0.0,
+                0.0,
+                scramble=False,
+                spatial_prior=spatial_prior,
+                time_mask=[self.duration / 2.0, self.centertime],
+                pixel_scan=[nside,scan_nsigma],
+                fixed=["nsignal"],
+                nsignal=np.array(
+                    [fluxT * conversion for conversion in ns_per_flux_arr], dtype=float
+                ),
+                inject=custom_events,
+            )
+
+        print("Running posterior scans")
+
+        n_threads = 10
+        with Pool(n_threads) as pool:
+            vals = pool.map(_run_scan_posterior, mean_flux_arr)
+        val = np.concatenate(vals)
+        print("     Done running posterior scans. Starting integration")
+        ras = val["ra"]
+        decs = val["dec"]
+        nss = val["nsignal"]
+
+        # Placeholder: not required in fixed index analyses, but future improvements could expand this
+        if "gamma" in val.dtype.names:
+            gammas = val["gamma"]
+
+        TS_spatial_prior_0 = val["TS_spatial_prior_0"]
+        if(len(TS_spatial_prior_0)==0):
+            print("No Neutrinos To Scan")
+            return 
+
+        idx_max = np.argmax(TS_spatial_prior_0)
+        ramax, decmax = ras[idx_max], decs[idx_max]
+        self.posterior_max_pos=(ramax,decmax)
+        logProbs = TS_spatial_prior_0 / 2
+
+        # for each pixel we have lists [ns_1,ns_2,...ns_i], [logP_1,logP_2,...,logP_3]
+        # we want to integrate over ns
+
+        pix_ids = hp.ang2pix(nside, np.degrees(ras), np.degrees(decs), lonlat=True)
+
+        order = np.lexsort((nss, pix_ids))
+
+        pix_s = pix_ids[order]
+        ras_s = ras[order]
+        decs_s = decs[order]
+        nss_s = nss[order]
+        logProbs_s = logProbs[order]
+
+        split_idx = np.where(np.diff(pix_s) != 0)[0] + 1
+
+        # One group per pixel
+        pix_groups = np.split(pix_s, split_idx)
+        ras_groups = np.split(ras_s, split_idx)
+        decs_groups = np.split(decs_s, split_idx)
+        nss_groups = np.split(nss_s, split_idx)
+        log_groups = np.split(logProbs_s, split_idx)
+
+        final_probs = {}
+        for pix_arr, ra_arr, dec_arr, ns_arr, prob_arr in zip(
+            pix_groups, ras_groups, decs_groups, nss_groups, log_groups
+        ):
+            # Current pixel: for each group, ra and dec should be constant through
+            pix = pix_arr[0]
+            ra = ra_arr[0]
+            dec = dec_arr[0]
+
+            if np.any(pix_arr != pix):
+                print("Pixel grouping broken")
+            if len(ns_arr) != len(flux_to_test):
+                #Warning when ns_arr does not match expected injected array. 
+                print("Wrong number of ns for ", ra, dec, ns_arr)
+            ns_mid = 0.5 * (ns_arr[1:] + ns_arr[:-1])
+            delta_ns = np.diff(ns_arr)
+
+            priors = np.array([prior_func(ns, self.index, ra, dec) for ns in ns_mid])
+
+            segments = (
+                np.logaddexp(prob_arr[1:], prob_arr[:-1])
+                + np.log(priors)
+                + np.log(delta_ns / 2.0)
+            )
+
+            final_probs[pix] = logsumexp(segments)
+
+        # Normalize
+        total_log = logsumexp(list(final_probs.values()))
+        final_probs = {k: v - total_log for k, v in final_probs.items()}
+        # Write to healpy
+        output_prob_hpmap = np.zeros(12 * nside**2)
+
+        for pix, v in final_probs.items():
+            output_prob_hpmap[pix] = np.exp(v)
+        output_prob_hpmap = output_prob_hpmap / np.sum(output_prob_hpmap)
+        t2 = time.time()
+        print("Finished posterior calc, took {} s".format(t2 - t1))
+
+        # set 0s to nan for plotting
+        output_prob_hpmap_plotting = copy.deepcopy(output_prob_hpmap)
+        output_prob_hpmap_plotting[output_prob_hpmap_plotting == 0] = np.nan
+        # Add Plotting
+        if plotting_location is not None:
+            print("Plotting Posterior Results")
+            fig, ax = plt.subplots(1, 1, figsize=(10, 5.5))
+            plt.sca(ax)
+            reso = 0.1
+            size_zoom_in_degs = 10
+            nPix_zoom = size_zoom_in_degs / reso * 60
+            vmin = np.nanmin(output_prob_hpmap_plotting)
+            vmax = np.nanmax(output_prob_hpmap_plotting)
+            vmid = 0.5 * (vmin + vmax)
+
+            hp.visufunc.mollview(
+                map=output_prob_hpmap_plotting,
+                hold=True,
+                title="Posterior Skymap",
+                bgcolor="white",
+                badcolor="white",
+                rot=(180, 0, 0),
+                unit="Probability",  # colorbar label
+
+            )
+            cbar_ax = fig.axes[-1] 
+            cbar_ax.set_xticks([vmin, vmid, vmax])
+            cbar_ax.set_xticklabels([f"{vmin:.2g}", f"{vmid:.2g}", f"{vmax:.2g}"])
+            hp.graticule(verbose=False)
+       
+            ax = plt.gca()
+            text_objs = ax.findobj(lambda artist: isinstance(artist, Text))
+            for obj in text_objs:
+                obj.set_fontsize(30)
+            plt.text(2.0, 0.0, r"$0^\circ$", ha="left", va="center", fontsize=10)
+            plt.text(1.9, 0.45, r"$30^\circ$", ha="left", va="center", fontsize=10)
+            plt.text(1.4, 0.8, r"$60^\circ$", ha="left", va="center", fontsize=10)
+            plt.text(1.9, -0.45, r"$-30^\circ$", ha="left", va="center", fontsize=10)
+            plt.text(1.4, -0.8, r"$-60^\circ$", ha="left", va="center", fontsize=10)
+            plt.text(2.0, -0.15, r"$0^\circ$", ha="center", va="center", fontsize=10)
+            plt.text(1.333, -0.15, r"$60^\circ$", ha="center", va="center", fontsize=10)
+            plt.text(0.666, -0.15, r"$120^\circ$", ha="center", va="center", fontsize=10)
+            plt.text(0.0, -0.15, r"$180^\circ$", ha="center", va="center", fontsize=10)
+            plt.text(-0.666, -0.15, r"$240^\circ$", ha="center", va="center", fontsize=10)
+            plt.text(-1.333, -0.15, r"$300^\circ$", ha="center", va="center", fontsize=10)
+            plt.text(-2.0, -0.15, r"$360^\circ$", ha="center", va="center", fontsize=10)
+            plt.savefig(os.path.join(plotting_location, f"{self.analysisid}_PosteriorMap.png"),bbox_inches="tight")
+            plt.close()
+
+            # plot zoomed
+            fig, ax = plt.subplots(1, 1, figsize=(10, 10))
+            plt.sca(ax)
+            plotting_utils.plot_posterior_zoom(output_prob_hpmap_plotting, nPix_zoom, reso, ramax, decmax, 
+                                            output_prob_hpmap_plotting, output_prob_hpmap,ang_scale=self._angScale)
+            plt.savefig(os.path.join(plotting_location, f"{self.analysisid}_PosteriorMapZoomed.png"),
+                    bbox_inches="tight",pad_inches=0.3)
+            plt.close()
+            
+
+            exp_temp=rf.append_fields(
+                    self.llh.exp,
+                    "is_mc",np.zeros(len(self.llh.exp), dtype=np.int8),  usemask=False,
+                )
+            if custom_events is not None and len(custom_events) != 0:
+                mc_temp=rf.append_fields(
+                                    custom_events,
+                                    "is_mc",np.ones(len(custom_events), dtype=np.int8),  usemask=False,
+                                )
+                events = np.concatenate((exp_temp, mc_temp))
+            else:
+                events = exp_temp
+            events = events[
+                (events["time"] < self.stop) & (events["time"] > self.start)
+            ]
+
+            # plot zoomed with events
+            fig, ax = plt.subplots(1, 1, figsize=(10, 10))
+            plt.sca(ax)
+            plotting_utils.plot_posterior_zoom(output_prob_hpmap_plotting, nPix_zoom, reso, ramax, decmax, 
+                            output_prob_hpmap_plotting, output_prob_hpmap,events=events,ang_scale=self._angScale
+                        )
+            plt.savefig(os.path.join(plotting_location, f"{self.analysisid}_PosteriorMapZoomedWithEvents.png"),
+                        bbox_inches="tight",pad_inches=0.3)
+            plt.close()
+
+            
+            fig, ax = plt.subplots(1, 1, figsize=(10, 10))
+            plt.sca(ax)
+            plotting_utils.plot_posterior_zoom(np.log10(output_prob_hpmap_plotting), nPix_zoom, reso, ramax, decmax, 
+                            output_prob_hpmap_plotting, output_prob_hpmap,events=events,log_scale=True,ang_scale=self._angScale
+                        )
+            plt.savefig(os.path.join(plotting_location, f"{self.analysisid}_PosteriorMapZoomedLog.png"),
+                        bbox_inches="tight",pad_inches=0.3)
+            plt.close()
+
+            # Zoom in much further
+            reso = 0.1
+            size_zoom_in_degs = 2
+            nPix_zoom = size_zoom_in_degs / reso * 60
+
+            fig, ax = plt.subplots(1, 1, figsize=(10, 10))
+            plt.sca(ax)
+            plotting_utils.plot_posterior_zoom(output_prob_hpmap_plotting, nPix_zoom, reso, ramax, decmax, 
+                            output_prob_hpmap_plotting, output_prob_hpmap,events=events,ang_scale=self._angScale
+                        )
+            plt.savefig(os.path.join(plotting_location, f"{self.analysisid}_PosteriorMapZoomed1DegWithEvents.png"),
+                        bbox_inches="tight",pad_inches=0.3)
+            plt.close()
+
+            # plot ns vs probability for some specific points
+            fig, ax = plt.subplots(1, 1, figsize=(10, 10))
+            plotting_utils.plot_ns_profiles(final_probs,val,nside)
+            plt.savefig(os.path.join(plotting_location, f"{self.analysisid}_nsProfilePlot.png"))
+            plt.close()
+
+        print("saving fits file")
+        # return the version with zeros rather than nan
+        t3 = time.time()
+
+        self.PosteriorSkymap = output_prob_hpmap
+        self.make_posterior_fits()
+        print("finished posterior saving, took {} s".format(t3 - t1))
 
     def upper_limit(self):
-        """ UPPER LIMIT WITH SPATIAL PRIOR NOT YET IMPLEMENTED
-        """
-        raise NotImplementedError("No upper limit in PriorFollowup, use scripts.")
-        
+        """UPPER LIMIT WITH SPATIAL PRIOR NOT YET IMPLEMENTED"""
+        print("Upper limit with spatial prior not yet implemented")
+        pass
 
     def ipixs_in_percentage(self, percentage):
         """Finding ipix indices confined in a given percentage.
@@ -1493,9 +2026,17 @@ class PriorFollowup(FastResponseAnalysis):
         low_5_min_dec = np.interp(0.05, cdf, a[1][:-1])
         median_min_dec = np.interp(0.5, cdf, a[1][:-1])
         high_5_min_dec = np.interp(0.95, cdf, a[1][:-1])
-        plt.axvspan(low_5_min_dec, high_5_min_dec, color = sns.xkcd_rgb['windows blue'], alpha = 0.25, label=r"Central 90\%")
-        lab = 'Median (min dec.)'
-        plt.axvline(median_min_dec, c = sns.xkcd_rgb['windows blue'], alpha = 0.75, label = lab)
+        plt.axvspan(
+            low_5_min_dec,
+            high_5_min_dec,
+            color=sns.xkcd_rgb["windows blue"],
+            alpha=0.25,
+            label="Central 90\%",
+        )
+        lab = "Median (min dec.)"
+        plt.axvline(
+            median_min_dec, c=sns.xkcd_rgb["windows blue"], alpha=0.75, label=lab
+        )
 
         # Now do the same for the higher declinations
         dec_mask = dec_mask_3 * dec_mask_4
@@ -1533,7 +2074,6 @@ class PriorFollowup(FastResponseAnalysis):
             plt.savefig(self.analysispath + "/central_90_dNdE.png", bbox_inches="tight")
         except:
             print("Failed to save dNdE plot")
-
         self.energy_range = (
             np.min([low_5_min_dec, low_5_max_dec]),
             np.max([high_5_min_dec, high_5_max_dec]),
@@ -1558,13 +2098,32 @@ class PointSourceFollowup(FastResponseAnalysis):
     Class for point-source or extended source followup
     i.e. there is a fixed location on the sky, not a healpy skymap
     """
-    
     _nside = 256
-    def __init__(self, name, ra, dec, tstart, tstop, extension=None,
-                 skipped=None, outdir=None, save=True, seed=1):
+
+    def __init__(
+        self,
+        name,
+        ra,
+        dec,
+        tstart,
+        tstop,
+        extension=None,
+        skipped=None,
+        outdir=None,
+        save=True,
+        seed=1,
+    ):
         logger.debug('PointSourceFollowup.__init__')
-        super().__init__(name, tstart, tstop, skipped=skipped, seed=seed,
-                       outdir=outdir, save=save, extension=extension)
+        super().__init__(
+            name,
+            tstart,
+            tstop,
+            skipped=skipped,
+            seed=seed,
+            outdir=outdir,
+            save=save,
+            extension=extension,
+        )
 
         self.ra = np.deg2rad(ra)
         self.dec = np.deg2rad(dec)
@@ -1668,7 +2227,7 @@ class PointSourceFollowup(FastResponseAnalysis):
 
         return ts, ns
 
-    def find_coincident_events(self, print_events=False):
+    def find_coincident_events(self, print_events=False, custom_events=None):
         r"""Find "coincident events" for the analysis.
         These are ontime events that satisfy:
 
@@ -1687,6 +2246,14 @@ class PointSourceFollowup(FastResponseAnalysis):
         temporal_weights = self.llh.temporal_model.signal(self.llh._events)
         msk = spatial_weights * energy_ratio * temporal_weights > 10
         self.coincident_events = []
+        if custom_events is not None:
+            for ev in custom_events:
+                self.coincident_events.append({})
+                self.coincident_events[-1]["delta_psi"] = -1
+                self.coincident_events[-1]["spatial_w"] = -1
+                self.coincident_events[-1]["energy_w"] = -1
+                for key in ["run", "event", "ra", "dec", "sigma", "logE", "time"]:
+                    self.coincident_events[-1][key] = ev[key]
         if len(spatial_weights[msk]) > 0:
             self.coincident_events = []
             for ev, s_w, en_w in zip(
@@ -1927,9 +2494,15 @@ class PointSourceFollowup(FastResponseAnalysis):
         high_5 = np.interp(0.95, cdf, a[1][:-1])
         self.low5 = low_5
         self.high5 = high_5
-        plt.axvspan(low_5, high_5, color = sns.xkcd_rgb['windows blue'], alpha = 0.25, label=r"Central 90\%")
-        lab = 'Median'
-        plt.axvline(median, c = sns.xkcd_rgb['windows blue'], alpha = 0.75, label = lab)
+        plt.axvspan(
+            low_5,
+            high_5,
+            color=sns.xkcd_rgb["windows blue"],
+            alpha=0.25,
+            label=r"Central 90\%",
+        )
+        lab = "Median"
+        plt.axvline(median, c=sns.xkcd_rgb["windows blue"], alpha=0.75, label=lab)
         plt.xlim(1e1, 1e8)
         plt.legend(loc=4, fontsize=18)
         plt.savefig(self.analysispath + "/central_90_dNdE.png", bbox_inches="tight")
