@@ -408,17 +408,23 @@ class ReportGenerator(object):
             goodLivetime = 0
             runStatusColors = {"OK":"black", "NotOK": "red"}
             for run in self.run_table:
+                if run['status'] == 'UNKNOWN':
+                    status_color = runStatusColors["OK"]
+                else:
+                   status_color = runStatusColors[run["OK"]]
                 r1.append((
-                    f'\\textcolor{{{runStatusColors[run["OK"]]}}}{{{run["run_number"]}}}',
-                    f'\\textcolor{{{runStatusColors[run["OK"]]}}}{{{run["start"].split(".")[0]}}}',
-                    f'\\textcolor{{{runStatusColors[run["OK"]]}}}{{{run["stop"]}}}',
-                    f'\\textcolor{{{runStatusColors[run["OK"]]}}}{{{run["duration"]}}}',
-                    f'\\textcolor{{{runStatusColors[run["OK"]]}}}{{{run["OK"]}}}',
-                    f'\\textcolor{{{runStatusColors[run["OK"]]}}}{{{"{:1.1f}s".format(run["livetime"])}}}',
+                    f'\\textcolor{{{status_color}}}{{{run["run_number"]}}}',
+                    f'\\textcolor{{{status_color}}}{{{run["start"].split(".")[0]}}}',
+                    f'\\textcolor{{{status_color}}}{{{run["stop"]}}}',
+                    f'\\textcolor{{{status_color}}}{{{run["duration"]}}}',
+                    f'\\textcolor{{{status_color}}}{{{run["OK"]}}}',
+                    f'\\textcolor{{{status_color}}}{{{"{:1.1f}s".format(run["livetime"])}}}',
                 ))
 
                 livetime += run['livetime']
-                if run["OK"] == "OK": goodLivetime += run['livetime']
+                if (run["OK"] == "OK") or (run["status"]=='UNKNOWN'):
+                    # last run is counted as good, but will be marked NotOK due to being unfinished
+                    goodLivetime += run['livetime']
             
             self.write_table(
                 f,
@@ -429,14 +435,18 @@ class ReportGenerator(object):
 
             if 'status' in self.run_table[0]:
                 for run in self.run_table:
+                    if run['status'] == 'UNKNOWN':
+                        status_color = runStatusColors["OK"]
+                    else:
+                        status_color = runStatusColors[run["OK"]]
                     r2.append((
-                        f'\\textcolor{{{runStatusColors[run["OK"]]}}}{{{run["run_number"]}}}',
-                        f'\\textcolor{{{runStatusColors[run["OK"]]}}}{{{run["status"]}}}',
-                        f'\\textcolor{{{runStatusColors[run["OK"]]}}}{{{run["lightmode"]}}}',
-                        f'\\textcolor{{{runStatusColors[run["OK"]]}}}{{{run["filter_mode"]}}}',
-                        f'\\textcolor{{{runStatusColors[run["OK"]]}}}{{{run["run_mode"]}}}',
-                        f'\\textcolor{{{runStatusColors[run["OK"]]}}}{{{run["OK"]}}}',
-                        f'\\textcolor{{{runStatusColors[run["OK"]]}}}{{{run["gfu_counts"]}}}',
+                        f'\\textcolor{{{status_color}}}{{{run["run_number"]}}}',
+                        f'\\textcolor{{{status_color}}}{{{run["status"]}}}',
+                        f'\\textcolor{{{status_color}}}{{{run["lightmode"]}}}',
+                        f'\\textcolor{{{status_color}}}{{{run["filter_mode"]}}}',
+                        f'\\textcolor{{{status_color}}}{{{run["run_mode"]}}}',
+                        f'\\textcolor{{{status_color}}}{{{run["OK"]}}}',
+                        f'\\textcolor{{{status_color}}}{{{run["gfu_counts"]}}}',
                                ))
                 self.write_table(
                     f,
@@ -447,8 +457,8 @@ class ReportGenerator(object):
             else:
                 self.write_table(f,"runstatustable",[],[])
 
-            f.write(r"\newcommand{\livetime}{"+'{:0,.1f}'.format(livetime)+"}\n" + 
-                    r"\newcommand{\goodLivetime}{"+'{:0,.1f}'.format(goodLivetime)+"}\n")
+            f.write(r"\newcommand{\livetime}{"+'{:0,.1f}s'.format(livetime)+"}\n" + 
+                    r"\newcommand{\goodLivetime}{"+'{:0,.1f}s ({:0,.1f}\%)'.format(goodLivetime, goodLivetime/livetime*100)+"}\n")
 
             if self.ontime['type']=='database':
                 self.write_table(
