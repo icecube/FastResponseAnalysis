@@ -299,7 +299,7 @@ class GWFollowupBase(PriorFollowup):
             days=self._nb_days,
             signal=BoxProfile(self.start, self.stop))
 
-        llh.set_temporal_model(box, update_timescramble=True)
+        llh.set_temporal_model(box)
 
         return llh
     
