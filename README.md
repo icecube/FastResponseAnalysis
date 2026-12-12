@@ -267,7 +267,10 @@ When running the code, you will see a printout like (similar to the externally t
 ********************************************************************************
 Working on unscrambled (UNBLINDED) data
 Grabbing data
+[...]
+Results successfully saved
 ```
+If you want to run an analysis on scrambled data for verification, include the string `test` anywhere in the `name` argument. 
 
 Performance plots will be saved and a report with the results generated in the same way as the above analyses. The output directory is specified in the same way as above, with the `FAST_RESPONSE_OUTPUT` environment variable.
 
