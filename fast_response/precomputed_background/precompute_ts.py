@@ -16,7 +16,7 @@ from glob import glob
 from fast_response.AlertFollowup import AlertFollowup
 
 parser = argparse.ArgumentParser(description='Fast Response Analysis')
-parser.add_argument('--deltaT', type=float, default=None,
+parser.add_argument('--tw', type=float, default=None,
                     help='Time Window in seconds')
 parser.add_argument('--ntrials', type=int, default = 10000,
                         help='Trials')
@@ -43,15 +43,15 @@ skymap_files = glob('/data/ana/realtime/alert_catalog_v2/2yr_prelim/fits_files/R
 
 #start_mjd = 58484.0 #Jan 1, 2019
 start_mjd = 60298.0 #Dec 20, 2023
-stop_mjd = start_mjd + (args.deltaT / 86400.)
+stop_mjd = start_mjd + (args.tw / 86400.)
 start_iso = Time(start_mjd, format='mjd').iso
 stop_iso = Time(stop_mjd, format='mjd').iso
-deltaT = args.deltaT / 86400.
+deltaT = args.tw / 86400.
 
 #skymap required for initialization, but not used here
 f = AlertFollowup('Precompute_trials_test', skymap_files[0],
                 start_iso, stop_iso, save=False)  
-f.llh.nbackground=args.bkg*args.deltaT/1000.
+f.llh.nbackground=args.bkg*args.tw/1000.
 #inj = f.initialize_injector(gamma=2.5) #just put this here to initialize f.spatial_prior
 #print f.llh.nbackground
 #results_array = []
@@ -78,6 +78,6 @@ for jj in range(ntrials):
 print("DONE")
 hp_sparse = maps.tocsr()
 
-outfilename = outdir+'{:.1f}_mHz_seed_{}_delta_t_{:.1e}.npz'.format(args.bkg, args.seed, args.deltaT)
+outfilename = outdir+'{:.1f}_mHz_seed_{}_delta_t_{:.1e}.npz'.format(args.bkg, args.seed, args.tw)
 sparse.save_npz(outfilename, hp_sparse)
 print("Saved to {}".format(outfilename))

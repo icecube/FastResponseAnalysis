@@ -19,10 +19,11 @@ except:
 
 from dotenv import load_dotenv
 load_dotenv()
+from fast_response import plotting_utils
 
 ############################# Plotting Parameters #############################
 mpl.use('agg')
-mpl.rcParams['text.usetex'] = True
+mpl.rcParams['text.usetex'] = plotting_utils.USETEX
 try:
     mpl.rcParams['text.latex.unicode'] = True
 except:
@@ -177,7 +178,7 @@ def make_rate_plots(time_window, run_table, query_events, dirname, season='neutr
     plt.ylabel('Rate (mHz)', fontsize = 16)
     fig.autofmt_xdate()
     plt.locator_params(axis='x', nbins = 8)
-    plt.grid(b = True, axis = 'y', alpha = 0.3)
+    plt.grid(True, axis = 'y', alpha = 0.3)
     plt.savefig('{}/GFU_rate_plot.png'.format(dirname))
 
     try:
@@ -198,7 +199,7 @@ def make_rate_plots(time_window, run_table, query_events, dirname, season='neutr
     plt.ylabel('Badness (s)', fontsize = 16)
     fig.autofmt_xdate()
     plt.locator_params(axis='x', nbins = 8)
-    plt.grid(b = True, axis = 'y', alpha = 0.3)
+    plt.grid(True, axis = 'y', alpha = 0.3)
     plt.savefig('{}/badness_plot.png'.format(dirname))
     
     try:
@@ -246,7 +247,7 @@ def make_rate_plots(time_window, run_table, query_events, dirname, season='neutr
         plt.ylabel('{} {}'.format(name, unit), fontsize = 16)
         fig.autofmt_xdate()
         plt.locator_params(axis='x', nbins = 8)
-        plt.grid(b = True, axis = 'y', alpha = 0.3)
+        plt.grid(True, axis = 'y', alpha = 0.3)
         plt.savefig('{}/{}_plot.png'.format(dirname, rate))
 
 def query_db_runs(time_window):
