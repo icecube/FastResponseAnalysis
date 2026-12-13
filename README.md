@@ -274,65 +274,6 @@ If you want to run an analysis on scrambled data for verification, include the s
 
 Performance plots will be saved and a report with the results generated in the same way as the above analyses. The output directory is specified in the same way as above, with the `FAST_RESPONSE_OUTPUT` environment variable.
 
-## Tutorial: Posterior Skymaps
-For tracks, cascades and GW the script each has a X_posterior.py script. These should have the same arguments as the primary script and can be called with the same arguments. This uses the same FRA standard where if "test" is in the name (including suffix) of the analysis the experimental data will be scrambled
-
-```python
-python run_gw_followup_posterior.py --name="S191216ap Update" --time=58833.89836 --skymap="https://gracedb.ligo.org/api/superevents/S191216ap/files/LALInference.fits.gz,0"
-```
-
-This will print "Starting Posterior Calc" when entering the posterior function, followed by some tracking messages ("Running posterior scans"," Done running posterior scans. Starting integration"). When the calculation is done it will print "Finished posterior calc, took X s" before starting with the plotting and fits file production. When that is finished a final message will indicate the completion and the time to generate the map. During plotting several messages with intervals will print. These are a biproduct of the plotting and indicate information about the size of the printed region
-
-In the output folder an image of the prior skymap, several images of the posterior skymap (plotted all-sky and zoomed, with a log10 colormap option and with/without neutrinos plotted on top of the skymaps), and a plot showing the profiles of several pixels in ns space will be made as well as the fits file for distribution. 
-
-
-## Tutorial -- DNN Cascades gravitational wave followup
-
-To follow up a gravitational wave event with DNN Cascades, navigate to `fast_response/scripts` and run `run_dnnc_gw_followup.py`. You'll need to know:
-1. The name of the GW event
-2. The time of the GW (in ISO format *with* a "T" separator)
-3. The skymap for the GW, which can be a URL, or a path to the file. (These are converted from MOC to flat skymaps beforehand, as in the GW followup using GFU.)
-
-For example:
-```console
-python run_dnnc_gw_followup.py --name "S191216ap Update" --time "2025-01-14T08:22:40.223"  --skymap "https://gracedb.ligo.org/api/superevents/S191216ap/files/LALInference.fits.gz,0"
-```
-Additionally, you can choose to pass the argument `--allow_neg_ts` (bool) if you want to use the convention where a negative TS is allowed. The default is to use the convention TS>=0, and that is how the analysis has been approved.
-
-When running the code, you will see a printout like (similar to the externally triggered follow up):
-```
-********************************************************************************                                                                             
- ____  _   _ _   _  ____    ______        __
-|  _ \| \ | | \ | |/ ___|  / ___\ \      / /
-| | | |  \| |  \| | |     | |  _ \ \ /\ / / 
-| |_| | |\  | |\  | |___  | |_| | \ V  V /  
-|____/|_| \_|_| \_|\____|  \____|  \_/\_/   
-                                             
- _____     _ _                           
-|  ___|__ | | | _____      ___   _ _ __  
-| |_ / _ \| | |/ _ \ \ /\ / / | | | '_ \ 
-|  _| (_) | | | (_) \ V  V /| |_| | |_) |
-|_|  \___/|_|_|\___/ \_/\_/  \__,_| .__/ 
-                                  |_|    
-
-********************************************************************************
-Working on unscrambled (UNBLINDED) data
-Grabbing data
-```
-
-Performance plots will be saved and a report with the results generated in the same way as the above analyses. The output directory is specified in the same way as above, with the `FAST_RESPONSE_OUTPUT` environment variable.
-
-
-## Tutorial: Posterior Skymaps
-For tracks, cascades and GW the script each has a X_posterior.py script. These should have the same arguments as the primary script and can be called with the same arguments. This uses the same FRA standard where if "test" is in the name (including suffix) of the analysis the experimental data will be scrambled
-
-```python
-python run_gw_followup_posterior.py --name="S191216ap Update" --time=58833.89836 --skymap="https://gracedb.ligo.org/api/superevents/S191216ap/files/LALInference.fits.gz,0"
-```
-
-This will print "Starting Posterior Calc" when entering the posterior function, followed by some tracking messages ("Running posterior scans"," Done running posterior scans. Starting integration"). When the calculation is done it will print "Finished posterior calc, took X s" before starting with the plotting and fits file production. When that is finished a final message will indicate the completion and the time to generate the map. During plotting several messages with intervals will print. These are a biproduct of the plotting and indicate information about the size of the printed region
-
-In the output folder an image of the prior skymap, several images of the posterior skymap (plotted all-sky and zoomed, with a log10 colormap option and with/without neutrinos plotted on top of the skymaps), and a plot showing the profiles of several pixels in ns space will be made as well as the fits file for distribution. 
 
 
 
