@@ -25,14 +25,6 @@ OLD_MPL = int(mpl.__version__.split(".")[0]) < 3
 USETEX = OLD_MPL
 
 
-if hasattr(mpl, "colorizer"):
-    # then full skymap gets its own color bar
-    DEFAULT_CMAP = mpl.cm.viridis
-else:
-    # it has to use the same cmap as the zoomed skymap
-    seq_palette = sns.color_palette("icefire", 5000)
-    DEFAULT_CMAP = mpl.colors.ListedColormap(seq_palette)
-
 # Helper classes and functions
 
 class TimeColormap:
@@ -57,6 +49,7 @@ class TimeColormap:
             Time window stop time
         n_maps : int, optional
             Number of distinct colormaps, by default 2
+            or 1 in legacy mode ("icefire")
 
         Raises
         ------
@@ -73,9 +66,22 @@ class TimeColormap:
             self.t0 = (start + stop)/2
 
         self.norm = mpl.colors.Normalize(vmin=(start - self.t0)/self.unit, vmax=(stop - self.t0)/self.unit)
+
+        self.legacy_mode = not hasattr(mpl, "colorizer") # added in MPL 3.10
+        self.col_num, self.seq_palette = None, None
+        if not self.legacy_mode:
+            # then full skymap gets its own color bar
+            default_cmap = mpl.cm.viridis
+        else:
+            # it has to use the same cmap as the zoomed skymap
+            # and also provide seq_palette separately
+            self.col_num = 5000
+            self.seq_palette = sns.color_palette("icefire", self.col_num)
+            default_cmap = mpl.colors.ListedColormap(self.seq_palette)
         
-        if n_maps == 1:
-            cmaps = [DEFAULT_CMAP]
+        # then all events use the same cmap
+        if (n_maps == 1) or self.legacy_mode:
+            cmaps = [default_cmap]
         elif n_maps<4:
             cmaps = []
             dhue = 1./n_maps
@@ -85,7 +91,7 @@ class TimeColormap:
         else:
             raise ValueError("Generating more than 5 color maps will be hard to distinguish")
         self.cmaps = cmaps
-        self.n_maps = n_maps
+        self.n_maps = len(cmaps)
 
     def _get_cmap(self, i):
         if self.n_maps == 1:
@@ -96,7 +102,7 @@ class TimeColormap:
             raise ValueError("Have not configured enough color maps")
 
     def _add_colorbar(self, i, fig, ax, **kwargs):
-        if hasattr(mpl, "colorizer"): # added in MPL 3.10
+        if not self.legacy_mode:
             colorizer = mpl.colorizer.Colorizer(norm=self.norm, cmap=self._get_cmap(i))
             cax = ax.inset_axes([1.05 + 0.05 * i, 0.0, 0.025, 1.0])  # Positioning the colorbar
             fig.colorbar(mpl.colorizer.ColorizingArtist(colorizer),
@@ -116,8 +122,15 @@ class TimeColormap:
         """Map times from dataset `enum` onto their colors."""
         t = np.atleast_1d(times)
         x = self.norm((t - self.t0)/self.unit)
-        cmap = self._get_cmap(enum)
-        return cmap(x)
+        if self.legacy_mode and (self.col_num is not None):
+            # use lookup instead of callable, as used to be done
+            # in plot_skymap
+            rel_t = np.array(x * self.col_num, dtype=int)
+            cols = np.array([self.seq_palette[j] for j in rel_t])
+            return cols
+        else:
+            cmap = self._get_cmap(enum)
+            return cmap(x)
 
 def plot_zoom(scan, ra, dec, title, reso=3, var="pVal", range=[0, 6], cmap=None):
     """

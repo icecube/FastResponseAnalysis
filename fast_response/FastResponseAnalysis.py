@@ -984,7 +984,7 @@ class FastResponseAnalysis:
                     my_contour[0],
                     my_contour[1],
                     linewidth=2.0,
-                    color=tcmap(events["time"][i], enum),
+                    color=tcmap(events["time"][i], enum)[0],
                     linestyle=style["linestyle"],
                     coord="C",
                     zorder=5,
