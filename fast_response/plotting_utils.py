@@ -25,6 +25,14 @@ OLD_MPL = int(mpl.__version__.split(".")[0]) < 3
 USETEX = OLD_MPL
 
 
+if hasattr(mpl, "colorizer"):
+    # then full skymap gets its own color bar
+    DEFAULT_CMAP = mpl.cm.viridis
+else:
+    # it has to use the same cmap as the zoomed skymap
+    seq_palette = sns.color_palette("icefire", 5000)
+    DEFAULT_CMAP = mpl.colors.ListedColormap(seq_palette)
+
 # Helper classes and functions
 
 class TimeColormap:
@@ -67,7 +75,7 @@ class TimeColormap:
         self.norm = mpl.colors.Normalize(vmin=(start - self.t0)/self.unit, vmax=(stop - self.t0)/self.unit)
         
         if n_maps == 1:
-            cmaps = [mpl.cm.viridis]
+            cmaps = [DEFAULT_CMAP]
         elif n_maps<4:
             cmaps = []
             dhue = 1./n_maps
@@ -88,13 +96,14 @@ class TimeColormap:
             raise ValueError("Have not configured enough color maps")
 
     def _add_colorbar(self, i, fig, ax, **kwargs):
-        colorizer = mpl.colorizer.Colorizer(norm=self.norm, cmap=self._get_cmap(i))
-        cax = ax.inset_axes([1.05 + 0.05 * i, 0.0, 0.025, 1.0])  # Positioning the colorbar
-        fig.colorbar(mpl.colorizer.ColorizingArtist(colorizer),
-                    cax=cax, orientation='vertical',
-                    shrink=0.5, fraction=0.1,
-                    **kwargs,
-                    )
+        if hasattr(mpl, "colorizer"): # added in MPL 3.10
+            colorizer = mpl.colorizer.Colorizer(norm=self.norm, cmap=self._get_cmap(i))
+            cax = ax.inset_axes([1.05 + 0.05 * i, 0.0, 0.025, 1.0])  # Positioning the colorbar
+            fig.colorbar(mpl.colorizer.ColorizingArtist(colorizer),
+                        cax=cax, orientation='vertical',
+                        shrink=0.5, fraction=0.1,
+                        **kwargs,
+                        )
 
     def add_colorbars(self, fig, ax):
         """Add all used colorbars to the figure/axes."""
