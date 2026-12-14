@@ -67,7 +67,7 @@ class TimeColormap:
         self.norm = mpl.colors.Normalize(vmin=(start - self.t0)/self.unit, vmax=(stop - self.t0)/self.unit)
         
         if n_maps == 1:
-            cmaps = [sns.mpl_palette("viridis", as_cmap=True)]
+            cmaps = [mpl.cm.viridis]
         elif n_maps<4:
             cmaps = []
             dhue = 1./n_maps
