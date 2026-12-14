@@ -1850,6 +1850,7 @@ class PriorFollowup(FastResponseAnalysis):
                                     custom_events,
                                     "is_mc",np.ones(len(custom_events), dtype=np.int8),  usemask=False,
                                 )
+                mc_temp = rf.repack_fields(mc_temp[list(exp_temp.dtype.names)])
                 events = np.concatenate((exp_temp, mc_temp))
             else:
                 events = exp_temp
