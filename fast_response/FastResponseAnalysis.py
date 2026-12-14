@@ -892,16 +892,6 @@ class FastResponseAnalysis:
             events = self.unify_exp_array(np.copy(custom_events))
         events = events[(events['time'] < self.stop) & (events['time'] > self.start)]
 
-        col_num = 5000
-        seq_palette = sns.color_palette("icefire", col_num)
-        lscmap = mpl.colors.ListedColormap(seq_palette)
-
-        rel_t = np.array(
-            (events["time"] - self.start) * col_num / (self.stop - self.start),
-            dtype=int,
-        )
-        cols = [seq_palette[j] for j in rel_t]
-
         # Set color map and plot skymap
         pdf_palette = sns.color_palette("Blues", 500)
         cmap = mpl.colors.ListedColormap(pdf_palette)
@@ -959,14 +949,12 @@ class FastResponseAnalysis:
 
         # plot events on sky with error contours
         handles=[]
-        # TODO is this implementation ok?
-        # or re-factor this method, so it can be used from MultiFRA, knowing about the samples before?
-        for i_enum, enum in enumerate(np.sort(np.unique(events['enum']))):
+        for enum in np.sort(np.unique(events['enum'])):
             mask = events['enum'] == enum
-            _style = plotting_utils.skymap_style[i_enum]
-            _label = labels[i_enum]
+            _style = plotting_utils.skymap_style[enum]
+            _label = labels[enum]
             hp.projscatter(theta[mask], phi[mask],
-                            c=tcmap(events['time'][mask], i_enum),
+                            c=tcmap(events['time'][mask], enum),
                             marker=_style['marker'],
                             label=_label,
                             s=128,
@@ -984,19 +972,20 @@ class FastResponseAnalysis:
                     fontsize=18,
                     zorder=6,
                 )
-        handles.append(Line2D([0], [0], marker="x", ls="None", label="GFU Event"))
 
         if (self.stop - self.start) <= 0.5:  # Only plot contours if less than 2 days
             for i in range(events["ra"].size):
                 my_contour = plotting_utils.compute_ang_err(
                     events["ra"][i], events["dec"][i], sigma_90[i]
                 )
+                enum = events["enum"][i]
+                style = plotting_utils.skymap_style[enum]
                 hp.projplot(
                     my_contour[0],
                     my_contour[1],
                     linewidth=2.0,
-                    color=cols[i],
-                    linestyle="solid",
+                    color=tcmap(events["time"][i], enum),
+                    linestyle=style["linestyle"],
                     coord="C",
                     zorder=5,
                 )
@@ -1039,8 +1028,13 @@ class FastResponseAnalysis:
             for i in range(1, len(theta)):
                 hp.projplot(theta[i], phi[i], linewidth=2.0, c="k")
 
-        plt.title(self.name.replace("_", " "))
-        plt.legend(loc=1, handles=handles)
+        leg = plt.legend(
+            loc=(0, 1.05),
+            handles=handles,
+            ncols=min(3, len(handles)),
+            title=self.name.replace('_', ' '),
+        )
+        leg._legend_box.align = "left" # plt.legend(alignment="left") only since MPL 3.6
         try:
             plt.savefig(
                 self.analysispath + "/" + self.analysisid + "unblinded_skymap.png",
