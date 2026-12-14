@@ -720,7 +720,7 @@ class FastResponseAnalysis:
                 custom_events=custom_events,
             )
         except Exception as e:
-            print("Failed to make FULL skymap plot")
+            print(f"Failed to make FULL skymap plot: {e}", e)
 
     def plot_skymap_zoom(
         self, with_contour=False, contour_files=None, custom_events=None
