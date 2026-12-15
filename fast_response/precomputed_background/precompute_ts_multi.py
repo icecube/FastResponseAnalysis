@@ -89,8 +89,15 @@ def main(args):
     else:
         # other direction, set from samples [mHz]
         # which set nbackground = bkg_rate * on_livetime
-        args.bkg = [f._Hz_to_mHz * _llh.nbackground / (_llh.on_livetime * f._sec_per_day)
-                    for enum, _llh in f.llh._samples.items()]
+        args.bkg = []
+        for enum, _llh in f.llh._samples.items():
+            args.bkg.append(
+                f._Hz_to_mHz * _llh.nbackground / (_llh.on_livetime * f._sec_per_day)
+                )
+            livetime_coverage_fraction = (_llh.on_livetime * f._sec_per_day) / args.tw
+            if (1 - livetime_coverage_fraction) > 1e-2:
+                sys.exit(f"Dataset {f.datasets[enum]}: livetime only covers {livetime_coverage_fraction:.1%} of the time window\n"
+                         "Precomputed background will not be representative, exiting.")
         # => will be used to label files
 
     # per original seed of the job, carve out a block of unique seeds, one per trial
