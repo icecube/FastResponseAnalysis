@@ -313,7 +313,6 @@ class MultiPriorFollowup(PriorFollowup, MultiFastResponseAnalysis):
         """Construct the MultiPointSourceFollowup,
         1) the constituent followups self.analyses,
         2) its own likelihood self.llh
-        3) its precomputed data directories self._bg_dir, self._sens_dir
 
         Parameters
         ----------
@@ -328,10 +327,6 @@ class MultiPriorFollowup(PriorFollowup, MultiFastResponseAnalysis):
         super().__init__(*args, **kwargs)
         # then use self.llh.exp to check for overlap
         self.check_overlap()
-        # precomputed sensitivity and trial can have a generic path
-        # but actually specified by the configured datasets
-        self._bg_dir = os.path.join(self._bg_dir, "+".join(self.datasets))
-        self._sens_dir = os.path.join(self._sens_dir, "+".join(self.datasets))
 
     def __str__(self):
         string = super().__str__().rstrip()

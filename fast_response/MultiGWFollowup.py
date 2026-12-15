@@ -98,7 +98,7 @@ class MultiGWFollowup(GWFollowupPlottingMixIn, MultiPriorFollowup):
 
 
 class OnlyDNNOnlineFollowup(PriorFollowup):
-    _base_dir = "/data/user/chraab/fast_response/multisample/extended_archival_floating"
+    _base_dir = "/data/ana/analyses/NuSources/2026_GW_DNNCascades/"
     _sens_dir = join(_base_dir, "precomputed_sensitivity")
     _bg_dir = join(_base_dir, "precomputed_trials")
     _dataset = "DNNCascadesOnline_v001p01"
@@ -110,7 +110,7 @@ class OnlyDNNOnlineFollowup(PriorFollowup):
 
 
 class DNNOnlineFollowup(MultiGWFollowup):
-    _base_dir = "/data/user/chraab/fast_response/multisample/extended_archival_floating"
+    _base_dir = "/data/ana/analyses/NuSources/2026_GW_DNNCascades/"
     _sens_dir = join(_base_dir, "precomputed_sensitivity/")
     _bg_dir = join(_base_dir, "precomputed_trials/")
     _followups = [OnlyDNNOnlineFollowup]

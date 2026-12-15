@@ -1,0 +1,101 @@
+\documentclass[titlepage]{article}
+\usepackage{tikz}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{grffile}
+\usepackage{longtable}
+\usepackage[margin=1.0in]{geometry}
+
+\setlength{\parindent}{0cm} 
+\include{r_posterior}
+
+\newcommand{\degree}{$^{\circ}$}
+
+\newcommand{\plotpage}[3]{%
+    {\Large\bfseries #1\par}
+    \vspace{0.3cm}
+    \parbox{0.9\textwidth}{#2}\par
+    \vspace{0.3cm}
+    #3\par
+}
+\begin{document}
+
+\begin{titlepage}
+  \centering
+  \vspace{4cm}
+  {\huge\bfseries IceCube Fast-Response \\ Posterior Supplemental Report\par}
+  \vspace{1cm}
+  {\LARGE For Internal Use Only\par}
+  \vfill
+  {\Large Source Name: \\ \itshape\sourcename\par}
+  \vspace{0.5cm}
+  {\Large Observation Date(s):\\ \obsdate \par}
+  \vfill
+  \vspace{1cm} 
+  {\Large Report Generated On:\\ \reportdate \par}
+\end{titlepage}
+\clearpage
+\section{Inputs}
+\subsection{Source Information}
+\sourcetable
+\subsection{On-Time Data}
+\ontimetable
+\subsection{Skylab Analysis Information}
+\skylabtable 
+\clearpage
+
+\section{Detector Operations}
+
+\subsection{Run Times}
+\runtimetable
+
+Total Livetime = \livetime\,s \\
+Total Good Livetime = \goodLivetime\,s
+
+\subsection{Run Status}
+\runstatustable
+
+\clearpage
+\section{Prior Skymap}
+{
+  \plotpage{Prior Zoomed}
+  {A zoomed-in plot around the maximum intensity point of the skymap. It is colored by per-pixel prior probability and a 90\% contour is plotted in black}
+  {\PriorSkymap}
+
+  
+}
+\newpage
+\section{Posterior Maps}
+
+{
+  \plotpage{Posterior Skymap}
+  {The full-sky posterior skymap plot colored by per-pixel probability.}
+  {\PosteriorSkymap}
+  \newpage
+  \plotpage{Zoomed Posterior Skymap}
+  {Zoom-in of the posterior skymap plot colored with per-pixel probability. 90\% contour on the posterior in green}
+  {\PosteriorSkymapZoom}
+  \newpage
+  \plotpage{Posterior Skymap With Neutrinos Overlaid}
+  {Posterior skymap plot zoomed in with overlaid neutrinos in red colored with per-pixel probability. 90\% contour on the posterior in green}
+  {\PosteriorSkymapZoomWNeutrinos}
+}
+\clearpage
+\section{Profile Plots}
+{
+  \plotpage{$N_s$ Profile Plot}
+ { Here we choose some pixels and plot their likelihood profile over ns as a function of $n_s$, colored by the
+  total per-pixel probability of each pixel in the posterior. Which pixels are shown is chosen by ordering in probability and
+  choosing from different regions of probability in order to sample both pixels in the brightest region and 
+  dimmer regions.The overall curve is normalized so this plot only shows shape in $n_s$ space. }
+  {\NsProfilePlot}
+
+  
+}
+  
+
+
+
+\vfill
+
+\end{document}
