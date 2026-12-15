@@ -39,6 +39,8 @@ parser.add_argument('--dataset', default="DNN", type=str,
 parser.add_argument('--fix_index', action='store_true', help='Fix the spectral index during fitting')
 parser.add_argument('--index', type=float, default=2.0,
                         help="Spectral index to assume in injected hypothesis")
+parser.add_argument('--min_livetime_coverage', default=0.99, type=float,
+                    help="Minimum fraction of the time window to be covered by livetime to consider the precomputed scans representative.")
 
 def main(args):
 
@@ -95,8 +97,9 @@ def main(args):
                 f._Hz_to_mHz * _llh.nbackground / (_llh.on_livetime * f._sec_per_day)
                 )
             livetime_coverage_fraction = (_llh.on_livetime * f._sec_per_day) / args.tw
-            if (1 - livetime_coverage_fraction) > 1e-2:
-                sys.exit(f"Dataset {f.datasets[enum]}: livetime only covers {livetime_coverage_fraction:.1%} of the time window\n"
+            if livetime_coverage_fraction < args.min_livetime_coverage:
+                sys.exit(f"Dataset {f.datasets[enum]}:\n"
+                         f"livetime covers {livetime_coverage_fraction:.2%} < {args.min_livetime_coverage:.2%} of the time window\n"
                          "Precomputed background will not be representative, exiting.")
         # => will be used to label files
 
