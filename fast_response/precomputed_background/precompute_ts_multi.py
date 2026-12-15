@@ -73,7 +73,6 @@ def main(args):
     f = MultiFollowup('Precompute_trials_test', 0,0,
                     start_iso, stop_iso, save=False)
     assert f.scramble
-    f._ncpu = 2
 
     outdir = os.path.join(args.outdir, "precomputed_trials/")
     if not os.path.exists(outdir):
