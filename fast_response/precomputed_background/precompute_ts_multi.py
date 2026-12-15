@@ -75,7 +75,7 @@ def main(args):
     assert f.scramble
     f._ncpu = 2
 
-    outdir = os.path.join(args.outdir, "precomputed_trials/", "+".join(f.datasets))
+    outdir = os.path.join(args.outdir, "precomputed_trials/")
     if not os.path.exists(outdir):
         os.makedirs(outdir, exist_ok=True)
 
