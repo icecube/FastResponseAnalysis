@@ -1031,7 +1031,6 @@ class FastResponseAnalysis:
         leg = plt.legend(
             loc=(0, 1.05),
             handles=handles,
-            ncols=min(3, len(handles)),
             title=self.name.replace('_', ' '),
         )
         leg._legend_box.align = "left" # plt.legend(alignment="left") only since MPL 3.6
